@@ -31,7 +31,6 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
-#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -81,18 +80,13 @@ public:
   double between(std::size_t lhs, std::size_t rhs) const {
     const auto first = data_ + lhs * n_features_;
     const auto second = data_ + rhs * n_features_;
-    const double value = distance_(first, first + n_features_, second);
-    check_distance_finite(value);
-    if (!angular_) {
-      return value;
-    }
-    // rnndescent 0.3.0 can leave a positive residual even for duplicates.
-    // Verify equality before zeroing a small positive distance.
-    if (value > 0 && value <= 4 * std::numeric_limits<double>::epsilon() &&
-        std::equal(first, first + n_features_, second)) {
+    // rnndescent 0.3.0 can round a duplicate's distance away from zero.
+    if (angular_ && std::equal(first, first + n_features_, second)) {
       return 0;
     }
-    return std::clamp(value, 0.0, 2.0);
+    const double value = distance_(first, first + n_features_, second);
+    check_distance_finite(value);
+    return angular_ ? std::clamp(value, 0.0, 2.0) : value;
   }
 
 private:

@@ -744,26 +744,43 @@ fix_angular_graph <- function(graph, x, is_transposed) {
   if (any(!is.finite(d))) {
     stop("Nonfinite computed distance", call. = FALSE)
   }
-  tol <- 4 * 2^-23
-  d[d < 0 & d >= -tol] <- 0
-  d[d > 2 & d <= 2 + tol] <- 2
-  near <- which(d > 0 & d <= tol, arr.ind = TRUE)
-  rows <- near[, 1]
-  others <- graph$idx[near]
-  d[near[rows == others, , drop = FALSE]] <- 0
-  for (a in which(rows != others)) {
-    i <- rows[a]
-    j <- others[a]
-    equal <- if (is_transposed) all(x[, i] == x[, j]) else all(x[i, ] == x[j, ])
-    if (equal) d[i, near[a, 2]] <- 0
+  d[d < 0] <- 0
+  d[d > 2] <- 2
+
+  # A dot product and a cached norm can round differently. Use totals
+  # to rule out unequal observations, then compare coordinates in batches.
+  sparse <- methods::is(x, "sparseMatrix")
+  if (is_transposed) {
+    totals <- if (sparse) Matrix::colSums else colSums
+    observations <- function(i) x[, i, drop = FALSE]
+  } else {
+    totals <- if (sparse) Matrix::rowSums else rowSums
+    observations <- function(i) x[i, , drop = FALSE]
   }
-  # A duplicate can now precede a slightly more distant neighbor.
-  for (i in unique(rows[rows != others])) {
-    if (is.unsorted(d[i, ])) {
-      ord <- order(d[i, ])
-      d[i, ] <- d[i, ord]
-      graph$idx[i, ] <- graph$idx[i, ord]
+  sums <- totals(x)
+  possible_duplicates <- anyDuplicated(sums) > 0L
+  rows <- seq_len(nrow(d))
+  reorder <- logical(nrow(d))
+  for (j in seq_len(ncol(d))) {
+    other <- graph$idx[, j]
+    d[other == rows, j] <- 0
+    if (possible_duplicates) {
+      check <- which(d[, j] > 0 & sums == sums[other])
+      if (length(check)) {
+        different <- observations(check) != observations(other[check])
+        d[check[totals(different) == 0], j] <- 0
+      }
     }
+    if (j > 1L) {
+      reorder <- reorder | (d[, j] == 0 & d[, j - 1L] > 0)
+    }
+  }
+
+  # A newly zero distance can precede a slightly more distant neighbor.
+  for (i in which(reorder)) {
+    ord <- order(d[i, ])
+    d[i, ] <- d[i, ord]
+    graph$idx[i, ] <- graph$idx[i, ord]
   }
   graph$dist <- d
   graph

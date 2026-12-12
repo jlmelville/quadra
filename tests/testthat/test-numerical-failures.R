@@ -211,3 +211,42 @@ test_that("computed correlation graphs give reusable nonnegative radii", {
     c(lrc5 = 1)
   )
 })
+
+test_that("wide duplicate rows have constant zero radii after approximate search", {
+  set.seed(42)
+  x <- matrix(rnorm(150 * 1024), 150)
+  z <- rbind(x, x)
+  set.seed(42)
+  result <- local_radius_correlation(
+    z,
+    z,
+    k = 1,
+    metric_in = "cosine",
+    metric_out = "cosine",
+    nn_method_out = "nnd",
+    ret_extra = TRUE
+  )
+  expect_true(all(result$scale_in == 0))
+  expect_true(all(result$scale_out == 0))
+  expect_identical(unname(result$lrc), NA_real_)
+})
+
+test_that("angular graph corrections distinguish duplicates from close rows with equal sums", {
+  # Inject a residual larger than four float epsilons regardless of which
+  # rnndescent version or compiler produced the installed search kernels.
+  x <- rbind(c(1, 0, 0), c(0.9992, 0.0008, 0), c(1, 0, 0))
+  graph <- list(
+    idx = rbind(c(2, 3, 1), c(2, 1, 3), c(3, 1, 2)),
+    dist = rbind(c(3e-7, 1e-6, 1e-6), c(0, 3e-7, 3e-7), c(0, 0, 3e-7))
+  )
+  expected <- list(
+    idx = rbind(c(3, 1, 2), c(2, 1, 3), c(3, 1, 2)),
+    dist = rbind(c(0, 0, 3e-7), c(0, 3e-7, 3e-7), c(0, 0, 3e-7))
+  )
+  expect_identical(fix_angular_graph(graph, x, FALSE), expected)
+  expect_identical(fix_angular_graph(graph, t(x), TRUE), expected)
+  skip_if_not_installed("Matrix")
+  sparse <- Matrix::Matrix(x, sparse = TRUE)
+  expect_identical(fix_angular_graph(graph, sparse, FALSE), expected)
+  expect_identical(fix_angular_graph(graph, Matrix::t(sparse), TRUE), expected)
+})

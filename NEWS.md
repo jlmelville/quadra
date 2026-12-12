@@ -22,9 +22,10 @@
 
 ## Fixes
 
-* Cosine and correlation distances for duplicate rows now give zero.
-  Previously, rounding could cause negative radii or positive stress for
-  pairs of identical observations.
+* Quadra now assigns zero cosine and correlation distances to duplicate
+  rows, including those found by approximate searches. Rounding could
+  produce positive stress or a spurious radius correlation even when
+  every observation had an exact copy as its nearest neighbor.
 * `pr_auc()` and `class_pair_auc()` now include queries whose matching
   and nonmatching candidates have identical sets of distances. AUC
   summaries also keep distinct numeric labels separate when they print alike.
