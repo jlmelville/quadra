@@ -1,3 +1,9 @@
+# quadra 0.4.2
+
+* `mutual_neighbor_correlation()` counts reciprocal neighbors faster,
+  especially for large `k`. For each requested `k`, counting now takes
+  time proportional to the number of edges in the selected neighborhoods.
+
 # quadra 0.4.1
 
 * Reusing a neighbor graph is faster. Quadra now checks the indices for

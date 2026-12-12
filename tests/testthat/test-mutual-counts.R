@@ -22,7 +22,14 @@ test_that("mutual counts match an independent R scan for every observation", {
   distances <- as.matrix(stats::dist(seq_len(n)))
   diag(distances) <- Inf
   reciprocal <- t(apply(distances, 1, order))[, seq_len(8)]
-  for (idx in list(random, reciprocal)) {
+  # The first row is a neighbor of every other row. Most rows have no
+  # incoming edges, including the last row.
+  hubs <- t(vapply(
+    seq_len(n),
+    function(i) setdiff(1:9, i)[1:8],
+    integer(8)
+  ))
+  for (idx in list(random, reciprocal, hubs)) {
     k <- c(8L, 1L, 4L)
     for (storage in c("integer", "double")) {
       storage.mode(idx) <- storage
