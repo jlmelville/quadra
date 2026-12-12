@@ -46,7 +46,9 @@ relative area) to 1. Relative areas are invariant to uniform
 rescaling of either space. A shear can preserve them while distorting shape. The triangles
 fill the convex hull, so regions at the boundary participate in the
 result. The triangulation can change with the embedding or the rows
-included. Requires the \code{geometry} package.
+included. If the triangulation omits any observation, the calculation
+stops because missing triangles would change both area totals.
+Requires the \code{geometry} package.
 }
 \section{Scaling}{
 

@@ -17,7 +17,8 @@ nn_preservation(
   verbose = FALSE,
   ret_extra = FALSE,
   nn_args_in = list(),
-  nn_args_out = list()
+  nn_args_out = list(),
+  min_search_k = 30L
 )
 }
 \arguments{
@@ -33,7 +34,7 @@ one observation per column. Alternatively, it can be a pre-computed nearest
 neighbor graph. In the latter case, \code{nn_method_out}, \code{metric_out} and
 \code{nn_args_out} are ignored.}
 
-\item{k}{the number of nearest neighbors to find. Can be a numeric vector,
+\item{k}{the number of nearest neighbors to score. Can be a numeric vector,
 in which case the preservation is calculated for each value separately.
 Values must be unique positive integers no larger than the number of
 non-self observations.}
@@ -76,6 +77,12 @@ nearest-neighbor method for \code{Xin}. See Details for naming and routing rules
 \item{nn_args_out}{named list of extra arguments accepted by the selected
 nearest-neighbor method for \code{Xout}, with the same naming and ownership rules
 as \code{nn_args_in}.}
+
+\item{min_search_k}{Minimum number of neighbors to request for an
+approximate search, before adding one for self. The search uses the
+larger of this value and \code{max(k)}, up to the number of other rows.
+Set to \code{1} to let \code{k} alone determine the width. Brute force, supplied
+graphs and searches initialized with a graph ignore this setting.}
 }
 \value{
 the mean value of the intersection of the neighborhoods per
@@ -97,23 +104,15 @@ neighbor preservation per observation. Items are named \verb{nnp<k>}, where
 }
 }
 \description{
-Calculates the overlap of two nearest neighbors graphs.
+What fraction of each observation's \code{k} nearest neighbors in the input
+are still among its \code{k} nearest neighbors in the embedding? The score
+averages this fraction over observations.
 }
 \details{
-As a measure of local structure preservation, the k-nearest neighbor graph of
-the input data, and that of the output data is calculated. For each
-observation the number of neighbors in common in each graph is calculated and
-the mean value over the entire dataset is reported.
-
-There are two methods for calculating the nearest neighbor graph: a brute
-force approach involving calculating all pairs distances or an approximate
-nearest neighbors approach using the nearest neighbor descent method of Dong
-and co-workers (2011). The brute force approach scales with the square of the
-number of observations and is linear in the number of features. The nearest
-neighbor descent method is likely to be more economical for high dimensional
-input. Because the output data is often low-dimensional (e.g. 2D), brute
-force neighbor search is often feasible for \code{Xout} even when it isn't for
-\code{Xin}.
+By default, Quadra uses approximate nearest neighbor descent for \code{Xin}
+and brute force for \code{Xout}. If the input search misses a neighbor, even
+comparing the same coordinates with themselves can give a score below
+one. For small datasets, use \code{nn_method_in = "brute"}.
 
 For finer control of the nearest neighbor calculations, you can pass extra
 arguments to those functions via the \code{nn_args_in} and \code{nn_args_out} lists.
@@ -121,26 +120,24 @@ See the documentation for the \code{\link[rnndescent:brute_force_knn]{rnndescent
 \code{\link[rnndescent:nnd_knn]{rnndescent::nnd_knn()}} functions for more details.
 
 Each \verb{nn_args_*} value must have unique, nonempty, nonmissing names and cannot
-contain \code{X}, \code{data}, \code{k}, \code{metric}, \code{nn_method}, \code{n_threads}, \code{verbose}, or
-\code{obs}. Other arguments must be accepted by the selected backend. Supplied
-graphs ignore them.
-
-Because the nearest neighbor search can be time-consuming, if you set
-\code{ret_extra = TRUE}, the return value of this function is a list which
-includes the nearest neighbor graph for \code{Xin} and for \code{Xout}. The graph can
-be passed to \code{Xin} or \code{Xout} and re-used. This is useful if you are comparing
-a fixed \code{Xin} with multiple \code{Xout}, e.g. where different dimensionality
-reduction methods have been used, or parameters such as output dimensionality
-or random number seed have been been modified.
+contain \code{X}, \code{data}, \code{k}, \code{metric}, \code{nn_method}, \code{n_threads}, \code{verbose},
+\code{min_search_k} or \code{obs}. Other arguments must be accepted by the selected
+backend. Supplied graphs ignore them.
 }
 \section{Scaling}{
 
-For large datasets, reuse neighbor graphs across embeddings and metrics.
-A graph storing \code{k} neighbors per observation has \code{N * k} entries in its
-index matrix and, if supplied, its distance matrix. Brute-force search
-evaluates all pairs. With raw coordinates, consider \code{"nnd"} for an
-approximate search and check a sample of queries against exact neighbors
-from the full candidate pool.
+Brute force compares all pairs. Approximate search works with a graph
+whose width affects how easily the search finds close neighbors. A very
+narrow search can miss nearly all of them. Increasing the largest \code{k}
+beyond \code{min_search_k} also widens the search and can change the scores
+at smaller sizes.
+
+For large datasets, check a sample of queries against all candidates
+with brute force. The \href{https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search}{MNIST example}
+shows how to check recall. To compare several embeddings, save the input
+graph with \code{ret_extra = TRUE} and reuse it for each fit. The returned
+graph stores \code{max(k)} indices per observation and the same number of
+distances when available.
 }
 
 \section{Nearest Neighbor Graph Format}{
@@ -162,7 +159,7 @@ does not need to be present.
 
 Supplied graphs use the first \code{k} retained indices exactly as ordered, so tie
 handling comes from the graph provider or caller. Internally calculated
-graphs request \code{k + 1} candidates before removing self-neighbors.
+graphs request one extra candidate to allow for the observation itself.
 }
 
 \section{Raw Input Handling}{
@@ -174,26 +171,22 @@ passed to \code{rnndescent} without densification.
 
 \examples{
 iris_pca <- stats::prcomp(iris[, -5], rank. = 2, scale = FALSE, retx = TRUE)$x
-nn_preservation(iris, iris_pca)
+# Compare a map with itself. Keep the scoring depth fixed and vary
+# how many neighbors the approximate search has to work with.
+set.seed(345)
+x <- matrix(rnorm(4000), 2000, 2)
+set.seed(451)
+nn_preservation(x, x, k = 1, min_search_k = 1)
+set.seed(451)
+nn_preservation(x, x, k = 1)
 
-# Calculate for multiple values of k
-nn_preservation(iris, iris_pca, k = c(15, 30))
-
-# Return the nearest neighbor graphs and per-observation preservation
-res <- nn_preservation(iris, iris_pca, k = c(15, 30), ret_extra = TRUE)
-
-# Plot the 2D PCA, coloring each point by neighbor preservation
-plot(iris_pca, col = rainbow(15)[round(res$nnpv$nnp15 * 15)], pch = 19)
-
-# Re-use the input neighbor graph for these calculations
-nn_preservation(res$nn_in, iris_pca, k = c(2, 5, 10), ret_extra = TRUE)
-
-# For small datasets, brute force search is more efficient than nearest
-# neighbor descent
-nn_preservation(res$nn_in, iris_pca,
-  k = c(2, 5, 10), ret_extra = TRUE,
-  nn_method_in = "brute"
+# For Iris, brute force is inexpensive in both spaces.
+res <- nn_preservation(
+  iris[, -5], iris_pca, k = c(15, 30), nn_method_in = "brute",
+  ret_extra = TRUE
 )
+plot(iris_pca, col = rainbow(16)[1 + round(res$nnpv$nnp15 * 15)], pch = 19)
+nn_preservation(res$nn_in, iris_pca, k = c(2, 5, 10))
 }
 \references{
 Chen and Buja (2009) measure overlap by the fraction of

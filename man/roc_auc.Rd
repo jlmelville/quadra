@@ -28,6 +28,8 @@ A list whose first components are:
 \itemize{
 \item \code{av_auc}: the mean AUC over defined queries.
 \item \code{label_av}: a named list of per-label means in first-appearance order.
+If distinct labels print alike, a suffix distinguishes their names
+(for example, \code{1} and \code{1.1}).
 }
 
 With \code{ret_extra = TRUE}, the list also contains \code{query_auc}, with

@@ -27,9 +27,11 @@
 #ifndef QUADRA_DISTANCE_H
 #define QUADRA_DISTANCE_H
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <limits>
 #include <stdexcept>
 #include <string>
 
@@ -73,20 +75,31 @@ public:
   DistanceSpace(const Rcpp::NumericMatrix &coordinates,
                 const std::string &metric)
       : data_(coordinates.begin()), n_features_(coordinates.nrow()),
-        distance_(create_dfun(metric)) {}
+        distance_(create_dfun(metric)),
+        angular_(metric == "cosine" || metric == "correlation") {}
 
   double between(std::size_t lhs, std::size_t rhs) const {
     const auto first = data_ + lhs * n_features_;
-    const double value =
-        distance_(first, first + n_features_, data_ + rhs * n_features_);
+    const auto second = data_ + rhs * n_features_;
+    const double value = distance_(first, first + n_features_, second);
     check_distance_finite(value);
-    return value;
+    if (!angular_) {
+      return value;
+    }
+    // rnndescent 0.3.0 can leave a positive residual even for duplicates.
+    // Verify equality before zeroing a small positive distance.
+    if (value > 0 && value <= 4 * std::numeric_limits<double>::epsilon() &&
+        std::equal(first, first + n_features_, second)) {
+      return 0;
+    }
+    return std::clamp(value, 0.0, 2.0);
   }
 
 private:
   const double *data_;
   std::size_t n_features_;
   std::function<double(It, It, It)> distance_;
+  bool angular_;
 };
 
 #endif // QUADRA_DISTANCE_H

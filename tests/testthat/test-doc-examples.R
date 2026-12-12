@@ -1,4 +1,4 @@
-test_that("README quick-start examples run", {
+test_that("metric examples run and the Iris scores match the README", {
   iris_x <- as.matrix(iris[, -5])
   iris_pca2 <- stats::prcomp(iris_x, rank. = 2, scale. = FALSE, retx = TRUE)$x
 
@@ -36,7 +36,7 @@ test_that("README quick-start examples run", {
     nn_method_in = "brute",
     nn_method_out = "brute"
   )
-  expect_named(nnp, c("nnp5", "nnp15"))
+  expect_equal(round(nnp, 2), c(nnp5 = 0.64, nnp15 = 0.80))
 
   mnc <- mutual_neighbor_correlation(
     iris_x,

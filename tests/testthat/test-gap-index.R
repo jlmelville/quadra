@@ -47,3 +47,14 @@ test_that("Gap Index handles degenerate reference triangles and validates embedd
   expect_error(gap_index(y, y[, 1, drop = FALSE]), "two columns")
   expect_error(gap_index(y, y[-3, ]), "same number")
 })
+
+test_that("translation preserves a deformation at an interior vertex", {
+  skip_if_not_installed("geometry")
+  y <- rbind(c(0, 0), c(1, 0), c(0, 1), c(.25, .125), c(.375, .5))
+  x <- y
+  x[4, ] <- c(.375, .375)
+  shifted <- gap_index(x, y + 1e7, ret_extra = TRUE)
+  expect_setequal(as.vector(shifted$triangles), 1:5)
+  expect_gt(shifted$gap_index, 0)
+  expect_equal(shifted$gap_index, gap_index(x, y))
+})

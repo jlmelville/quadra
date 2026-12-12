@@ -181,6 +181,7 @@ validate_nn_args <- function(x, name) {
     "k",
     "metric",
     "nn_method",
+    "min_search_k",
     "n_threads",
     "verbose",
     "obs"

@@ -18,7 +18,8 @@ mutual_neighbor_correlation(
   verbose = FALSE,
   ret_extra = FALSE,
   nn_args_in = list(),
-  nn_args_out = list()
+  nn_args_out = list(),
+  min_search_k = 30L
 )
 }
 \arguments{
@@ -78,6 +79,12 @@ nearest-neighbor method for \code{Xin}. See Details for naming and routing rules
 \item{nn_args_out}{named list of extra arguments accepted by the selected
 nearest-neighbor method for \code{Xout}, with the same naming and ownership rules
 as \code{nn_args_in}.}
+
+\item{min_search_k}{Minimum number of neighbors to request for an
+approximate search, before adding one for self. The search uses the
+larger of this value and \code{max(k)}, up to the number of other rows.
+Set to \code{1} to let \code{k} alone determine the width. Brute force, supplied
+graphs and searches initialized with a graph ignore this setting.}
 }
 \value{
 A named numeric vector of mutual neighbor correlations, one value for
@@ -124,12 +131,18 @@ undefined and the corresponding result is \code{NA_real_}.
 }
 \section{Scaling}{
 
-For large datasets, reuse neighbor graphs across embeddings and metrics.
-A graph storing \code{k} neighbors per observation has \code{N * k} entries in its
-index matrix and, if supplied, its distance matrix. Brute-force search
-evaluates all pairs. With raw coordinates, consider \code{"nnd"} for an
-approximate search and check a sample of queries against exact neighbors
-from the full candidate pool.
+Brute force compares all pairs. Approximate search works with a graph
+whose width affects how easily the search finds close neighbors. A very
+narrow search can miss nearly all of them. Increasing the largest \code{k}
+beyond \code{min_search_k} also widens the search and can change the scores
+at smaller sizes.
+
+For large datasets, check a sample of queries against all candidates
+with brute force. The \href{https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search}{MNIST example}
+shows how to check recall. To compare several embeddings, save the input
+graph with \code{ret_extra = TRUE} and reuse it for each fit. The returned
+graph stores \code{max(k)} indices per observation and the same number of
+distances when available.
 }
 
 \examples{

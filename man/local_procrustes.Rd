@@ -12,7 +12,8 @@ local_procrustes(
   is_transposed = FALSE,
   n_threads = 0,
   nn_in = NULL,
-  ret_extra = FALSE
+  ret_extra = FALSE,
+  min_search_k = 30L
 )
 }
 \arguments{
@@ -25,7 +26,7 @@ order. Nonnumeric data-frame columns are ignored in both inputs.}
 in addition to these neighbors.}
 
 \item{nn_method_in}{Reference neighbor search method. Use \code{"brute"} for
-exact search or \code{"nnd"} for approximate neighbor descent.}
+exhaustive search or \code{"nnd"} for approximate neighbor descent.}
 
 \item{is_transposed}{Whether observations are stored in columns rather than
 rows.}
@@ -38,6 +39,12 @@ a detailed \code{\link[=nn_preservation]{nn_preservation()}} result. Its first \
 are used in each row. Supplying it skips neighbor search.}
 
 \item{ret_extra}{Whether to also return the row-aligned residuals and graph.}
+
+\item{min_search_k}{Minimum number of neighbors to request for an
+approximate search, before adding one for self. The search uses the
+larger of this value and \code{max(k)}, up to the number of other rows.
+Set to \code{1} to let \code{k} alone determine the width. Brute force, supplied
+graphs and searches initialized with a graph ignore this setting.}
 }
 \value{
 The mean residual over defined reference patches, or \code{NA_real_}
@@ -67,6 +74,9 @@ Moving an intact group can leave its internal patch scores unchanged.
 Automatic neighbor search uses Euclidean ordering. Supplied graphs
 select the patch members in their given order. The Procrustes fit
 always uses the coordinate geometry of \code{Xin} and \code{Xout}.
+The search uses single precision. If a large common offset obscures
+small differences, center the reference columns before the search
+or supply a graph computed in double precision.
 }
 \section{Scaling}{
 

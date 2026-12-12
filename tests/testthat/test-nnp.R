@@ -1014,3 +1014,54 @@ test_that("nearest-neighbor inputs are validated", {
     "matching dimensions"
   )
 })
+
+test_that("search width is independent of smaller scoring cutoffs", {
+  set.seed(345)
+  x <- matrix(rnorm(1000), 500, 2)
+  set.seed(451)
+  wide <- nn_preservation(x, x, k = c(1, 30), ret_extra = TRUE)
+  set.seed(451)
+  narrow <- nn_preservation(x, x, k = 1, ret_extra = TRUE)
+  expect_identical(narrow$nnp, wide$nnp[1])
+  expect_identical(narrow$nn_in$idx, wide$nn_in$idx[, 1, drop = FALSE])
+  expect_gt(narrow$nnp, 0.95)
+  for (fun in list(
+    nn_preservation,
+    local_radius_correlation,
+    mutual_neighbor_correlation
+  )) {
+    set.seed(451)
+    res <- fun(x, x, k = 1, min_search_k = 1, ret_extra = TRUE)
+    set.seed(451)
+    ref <- rnndescent::nnd_knn(x, k = 2, metric = "sqeuclidean")
+    expected <- ifelse(
+      ref$idx[, 1] == seq_len(nrow(x)),
+      ref$idx[, 2],
+      ref$idx[, 1]
+    )
+    expect_equal(as.vector(res$nn_in$idx), expected)
+    expect_error(fun(x, x, min_search_k = 0), "min_search_k")
+    set.seed(451)
+    reversed <- fun(
+      wide$nn_in,
+      x,
+      k = 1,
+      nn_method_out = "nnd",
+      ret_extra = TRUE
+    )
+    expect_identical(reversed$nn_out$idx, narrow$nn_in$idx)
+  }
+  set.seed(451)
+  fit <- local_procrustes(x, x, k = 1, nn_method_in = "nnd", ret_extra = TRUE)
+  expect_equal(fit$nn_in$idx, narrow$nn_in$idx)
+})
+
+test_that("explicit initial graphs keep their search width", {
+  x <- matrix(seq_len(48))
+  init <- rnndescent::brute_force_knn(x, k = 3, metric = "sqeuclidean")
+  for (seed_graph in list(init, init$idx)) {
+    args <- list(init = seed_graph, n_iters = 0)
+    res <- nn_preservation(x, x, k = 2, nn_args_in = args, ret_extra = TRUE)
+    expect_equal(res$nn_in$idx, res$nn_out$idx)
+  }
+})

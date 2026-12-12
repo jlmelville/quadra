@@ -1,3 +1,20 @@
+# quadra (development version)
+
+* Approximate searches now use at least 30 neighbors when enough rows
+  are available. Narrow searches could miss most of the nearest neighbors,
+  even when comparing a map with itself. This can change scores and increase
+  search time. Set `min_search_k = 1` to reproduce the previous search width.
+  Returned graphs still contain only the requested neighbors.
+* Cosine and correlation distances for duplicate rows now give zero.
+  Previously, rounding could cause negative radii or positive stress for
+  pairs of identical observations.
+* `pr_auc()` and `class_pair_auc()` now include queries whose matching
+  and nonmatching candidates have identical sets of distances. AUC
+  summaries also keep distinct numeric labels separate when they print alike.
+* `gap_index()` now centers and uniformly rescales the embedding before
+  triangulation. If the triangulation omits any points, the function
+  stops instead of scoring the remaining triangles.
+
 # quadra 0.3.0
 
 ## New features and requirements

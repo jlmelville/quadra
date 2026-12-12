@@ -27,7 +27,9 @@
 #'   rescaling of either space. A shear can preserve them while distorting shape. The triangles
 #'   fill the convex hull, so regions at the boundary participate in the
 #'   result. The triangulation can change with the embedding or the rows
-#'   included. Requires the `geometry` package.
+#'   included. If the triangulation omits any observation, the calculation
+#'   stops because missing triangles would change both area totals.
+#'   Requires the `geometry` package.
 #' @section Scaling:
 #' The 2D Delaunay triangulation has a number of triangles proportional to
 #' `N`. Only their edge distances are computed in the two spaces. Use all
@@ -70,10 +72,24 @@ gap_index <- function(Xin, Xout, n_threads = 0, ret_extra = FALSE) {
     stop("Xout must have distinct embedded coordinates", call. = FALSE)
   }
 
-  triangles <- tryCatch(geometry::delaunayn(Xout), error = function(e) NULL)
+  # One scale for both axes preserves the Delaunay geometry.
+  centered <- scale(Xout, scale = FALSE)
+  triangles <- tryCatch(
+    geometry::delaunayn(centered / max(abs(centered))),
+    error = function(e) {
+      stop(
+        "Could not triangulate Xout. Supply non-collinear embedded points. ",
+        conditionMessage(e),
+        call. = FALSE
+      )
+    }
+  )
   if (is.null(triangles) || nrow(triangles) == 0L) {
+    stop("Supply non-collinear embedded points.", call. = FALSE)
+  }
+  if (length(unique(as.vector(triangles))) != nrow(Xout)) {
     stop(
-      "Could not triangulate Xout. Supply non-collinear embedded points.",
+      "Incomplete triangulation of Xout. Check for nearly coincident points.",
       call. = FALSE
     )
   }

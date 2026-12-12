@@ -374,3 +374,39 @@ test_that("public AUC metrics validate ret_extra", {
     )
   }
 })
+
+test_that("PR area includes tied positives and negatives in every denominator", {
+  skip_if_not_installed("PRROC")
+  x <- matrix(c(0, -1, 1))
+  labels <- c("a", "a", "b")
+  dm <- as.matrix(dist(x))
+  result <- pr_auc(coords = x, labels = labels, ret_extra = TRUE)
+  expect_equal(result$query_auc, c(0.5, 1, NA))
+  expect_equal(result$av_auc, 0.75)
+  expect_equal(result$label_av, list(a = 0.75, b = NA_real_))
+  expect_identical(result$n_defined, 2L)
+  selected <- pr_auc(dm, labels, TRUE, query_rows = c(2, 1))
+  expect_equal(selected$query_auc, c(1, 0.5))
+  pair <- class_pair_auc(dm, labels)
+  expect_equal(pair$pr, 0.75)
+  expect_identical(pair$n_defined_pr, 2L)
+  collapsed <- pr_auc(dm * 0, labels, TRUE)
+  expect_equal(collapsed$query_auc, c(0.5, 0.5, NA))
+  expect_identical(collapsed$n_defined, 2L)
+
+  # The first query has a positive and a negative at each distance.
+  two_levels <- pr_auc(
+    coords = matrix(c(0, -1, 1, -2, 2)),
+    labels = c("a", "a", "b", "b", "a"),
+    query_rows = 1L
+  )
+  expect_equal(two_levels$av_auc, 0.5)
+})
+
+test_that("distinct numeric labels retain distinct retrieval means", {
+  skip_if_not_installed("PRROC")
+  labels <- rep(c(1, 1 + .Machine$double.eps), each = 2)
+  result <- roc_auc(coords = matrix(c(0, 1, 2, 6)), labels = labels)
+  expect_equal(unname(unlist(result$label_av)), c(0.875, 0.5))
+  expect_identical(anyDuplicated(names(result$label_av)), 0L)
+})

@@ -486,11 +486,29 @@ and inspect the two directions for the same rows.
 
 ## Using Existing Neighbor Graphs
 
-For larger datasets, `nn_preservation()` can use approximate neighbors through
-[rnndescent](https://github.com/jlmelville/rnndescent). If another tool already
-provides one-based nearest-neighbor index matrices, pass them directly to
-`nbr_pres_knn()`. Rows are observations and columns are neighbors in
-nearest-first order.
+If you ask for the nearest neighbor of each point, how wide should the search graph be?
+With just one neighbor, the approximate search has very few links to follow. Even
+`nn_preservation(x, x, k = 1, min_search_k = 1)` can score close to zero. By default
+Quadra asks for at least 30 neighbors when it can, plus one to allow for the point itself.
+The score still uses just the first neighbor.
+
+To choose a width, compare the approximate input graph with brute force on a sample of
+queries, keeping the full candidate pool, distance metric and tie rule fixed.
+[Here's how I checked the pixel neighbors on MNIST](mnist-pca-umap.html#spot-check-the-pixel-neighbor-search).
+If the search finds 98% of the true top `k` neighbors on those queries, the mean overlap
+with a fixed embedding graph can be off by at most 0.02. Each missing neighbor can change
+the count by at most one. For the difference between two maps the bound doubles to 0.04.
+Add the fraction missed in each output graph if those searches are approximate too.
+For a close call, compare the maps directly on the same queries with exact neighbors.
+
+Even brute force in [rnndescent](https://github.com/jlmelville/rnndescent) uses single
+precision. If your dense Euclidean coordinates have a large common offset, nearby points
+can round to the same location. Center each column with `scale(x, scale = FALSE)` before
+the search, or supply neighbors computed in double precision. Centering can change cosine
+distances.
+
+If another tool provides one-based nearest-neighbor index matrices, pass them directly
+to `nbr_pres_knn()`. Rows are observations and columns are neighbors in nearest-first order.
 
 ```{r supplied-neighbor-indices}
 input_idx <- matrix(

@@ -1,21 +1,13 @@
 #' Nearest Neighbor Preservation
 #'
-#' Calculates the overlap of two nearest neighbors graphs.
+#' What fraction of each observation's `k` nearest neighbors in the input
+#' are still among its `k` nearest neighbors in the embedding? The score
+#' averages this fraction over observations.
 #'
-#' As a measure of local structure preservation, the k-nearest neighbor graph of
-#' the input data, and that of the output data is calculated. For each
-#' observation the number of neighbors in common in each graph is calculated and
-#' the mean value over the entire dataset is reported.
-#'
-#' There are two methods for calculating the nearest neighbor graph: a brute
-#' force approach involving calculating all pairs distances or an approximate
-#' nearest neighbors approach using the nearest neighbor descent method of Dong
-#' and co-workers (2011). The brute force approach scales with the square of the
-#' number of observations and is linear in the number of features. The nearest
-#' neighbor descent method is likely to be more economical for high dimensional
-#' input. Because the output data is often low-dimensional (e.g. 2D), brute
-#' force neighbor search is often feasible for `Xout` even when it isn't for
-#' `Xin`.
+#' By default, Quadra uses approximate nearest neighbor descent for `Xin`
+#' and brute force for `Xout`. If the input search misses a neighbor, even
+#' comparing the same coordinates with themselves can give a score below
+#' one. For small datasets, use `nn_method_in = "brute"`.
 #'
 #' For finer control of the nearest neighbor calculations, you can pass extra
 #' arguments to those functions via the `nn_args_in` and `nn_args_out` lists.
@@ -23,25 +15,23 @@
 #' [rnndescent::nnd_knn()] functions for more details.
 #'
 #' Each `nn_args_*` value must have unique, nonempty, nonmissing names and cannot
-#' contain `X`, `data`, `k`, `metric`, `nn_method`, `n_threads`, `verbose`, or
-#' `obs`. Other arguments must be accepted by the selected backend. Supplied
-#' graphs ignore them.
-#'
-#' Because the nearest neighbor search can be time-consuming, if you set
-#' `ret_extra = TRUE`, the return value of this function is a list which
-#' includes the nearest neighbor graph for `Xin` and for `Xout`. The graph can
-#' be passed to `Xin` or `Xout` and re-used. This is useful if you are comparing
-#' a fixed `Xin` with multiple `Xout`, e.g. where different dimensionality
-#' reduction methods have been used, or parameters such as output dimensionality
-#' or random number seed have been been modified.
+#' contain `X`, `data`, `k`, `metric`, `nn_method`, `n_threads`, `verbose`,
+#' `min_search_k` or `obs`. Other arguments must be accepted by the selected
+#' backend. Supplied graphs ignore them.
 #'
 #' @section Scaling:
-#' For large datasets, reuse neighbor graphs across embeddings and metrics.
-#' A graph storing `k` neighbors per observation has `N * k` entries in its
-#' index matrix and, if supplied, its distance matrix. Brute-force search
-#' evaluates all pairs. With raw coordinates, consider `"nnd"` for an
-#' approximate search and check a sample of queries against exact neighbors
-#' from the full candidate pool.
+#' Brute force compares all pairs. Approximate search works with a graph
+#' whose width affects how easily the search finds close neighbors. A very
+#' narrow search can miss nearly all of them. Increasing the largest `k`
+#' beyond `min_search_k` also widens the search and can change the scores
+#' at smaller sizes.
+#'
+#' For large datasets, check a sample of queries against all candidates
+#' with brute force. The [MNIST example](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search)
+#' shows how to check recall. To compare several embeddings, save the input
+#' graph with `ret_extra = TRUE` and reuse it for each fit. The returned
+#' graph stores `max(k)` indices per observation and the same number of
+#' distances when available.
 #'
 #' @section Nearest Neighbor Graph Format:
 #'
@@ -60,7 +50,7 @@
 #'
 #' Supplied graphs use the first `k` retained indices exactly as ordered, so tie
 #' handling comes from the graph provider or caller. Internally calculated
-#' graphs request `k + 1` candidates before removing self-neighbors.
+#' graphs request one extra candidate to allow for the observation itself.
 #'
 #' @section Raw Input Handling:
 #'
@@ -77,10 +67,15 @@
 #'   one observation per column. Alternatively, it can be a pre-computed nearest
 #'   neighbor graph. In the latter case, `nn_method_out`, `metric_out` and
 #'   `nn_args_out` are ignored.
-#' @param k the number of nearest neighbors to find. Can be a numeric vector,
+#' @param k the number of nearest neighbors to score. Can be a numeric vector,
 #'   in which case the preservation is calculated for each value separately.
 #'   Values must be unique positive integers no larger than the number of
 #'   non-self observations.
+#' @param min_search_k Minimum number of neighbors to request for an
+#'   approximate search, before adding one for self. The search uses the
+#'   larger of this value and `max(k)`, up to the number of other rows.
+#'   Set to `1` to let `k` alone determine the width. Brute force, supplied
+#'   graphs and searches initialized with a graph ignore this setting.
 #' @param nn_method_in the nearest neighbor method to calculate the neighbors of
 #'   `Xin`. Can be one of `"brute"` (brute force calculation) or `"nnd"`, the
 #'   nearest neighbor descent method of Dong and co-workers (2011).
@@ -142,26 +137,22 @@
 #' <https://doi.org/10.1145/1963405.1963487>.
 #' @examples
 #' iris_pca <- stats::prcomp(iris[, -5], rank. = 2, scale = FALSE, retx = TRUE)$x
-#' nn_preservation(iris, iris_pca)
+#' # Compare a map with itself. Keep the scoring depth fixed and vary
+#' # how many neighbors the approximate search has to work with.
+#' set.seed(345)
+#' x <- matrix(rnorm(4000), 2000, 2)
+#' set.seed(451)
+#' nn_preservation(x, x, k = 1, min_search_k = 1)
+#' set.seed(451)
+#' nn_preservation(x, x, k = 1)
 #'
-#' # Calculate for multiple values of k
-#' nn_preservation(iris, iris_pca, k = c(15, 30))
-#'
-#' # Return the nearest neighbor graphs and per-observation preservation
-#' res <- nn_preservation(iris, iris_pca, k = c(15, 30), ret_extra = TRUE)
-#'
-#' # Plot the 2D PCA, coloring each point by neighbor preservation
-#' plot(iris_pca, col = rainbow(15)[round(res$nnpv$nnp15 * 15)], pch = 19)
-#'
-#' # Re-use the input neighbor graph for these calculations
-#' nn_preservation(res$nn_in, iris_pca, k = c(2, 5, 10), ret_extra = TRUE)
-#'
-#' # For small datasets, brute force search is more efficient than nearest
-#' # neighbor descent
-#' nn_preservation(res$nn_in, iris_pca,
-#'   k = c(2, 5, 10), ret_extra = TRUE,
-#'   nn_method_in = "brute"
+#' # For Iris, brute force is inexpensive in both spaces.
+#' res <- nn_preservation(
+#'   iris[, -5], iris_pca, k = c(15, 30), nn_method_in = "brute",
+#'   ret_extra = TRUE
 #' )
+#' plot(iris_pca, col = rainbow(16)[1 + round(res$nnpv$nnp15 * 15)], pch = 19)
+#' nn_preservation(res$nn_in, iris_pca, k = c(2, 5, 10))
 #' @export
 nn_preservation <- function(
   Xin,
@@ -176,61 +167,30 @@ nn_preservation <- function(
   verbose = FALSE,
   ret_extra = FALSE,
   nn_args_in = list(),
-  nn_args_out = list()
+  nn_args_out = list(),
+  min_search_k = 30L
 ) {
   k <- validate_positive_integer_vector(k, "k")
   n_threads <- validate_n_threads(n_threads)
-  is_transposed <- validate_scalar_logical(is_transposed, "is_transposed")
-  verbose <- validate_scalar_logical(verbose, "verbose")
   ret_extra <- validate_scalar_logical(ret_extra, "ret_extra")
-  nn_args_in <- validate_nn_args(nn_args_in, "nn_args_in")
-  nn_args_out <- validate_nn_args(nn_args_out, "nn_args_out")
-  if (!is.list(Xin) || is.data.frame(Xin)) {
-    validate_nn_backend_args(nn_args_in, nn_method_in, "nn_args_in")
-  }
-  if (!is.list(Xout) || is.data.frame(Xout)) {
-    validate_nn_backend_args(nn_args_out, nn_method_out, "nn_args_out")
-  }
-  max_k <- max(k)
-
-  report_progress("Getting neighbor graph for Xin", verbose = verbose)
-  nn_in <-
-    do.call(
-      resolve_nn_graph,
-      list(
-        X = Xin,
-        k = max_k,
-        nn_method = nn_method_in,
-        metric = metric_in,
-        is_transposed = is_transposed,
-        n_threads = n_threads,
-        verbose = verbose,
-        nn_args = nn_args_in,
-        name = "Xin"
-      )
-    )
-  report_progress("Getting neighbor graph for Xout", verbose = verbose)
-  nn_out <-
-    do.call(
-      resolve_nn_graph,
-      list(
-        X = Xout,
-        k = max_k,
-        nn_method = nn_method_out,
-        metric = metric_out,
-        is_transposed = is_transposed,
-        n_threads = n_threads,
-        verbose = verbose,
-        nn_args = nn_args_out,
-        name = "Xout"
-      )
-    )
-  if (graph_dim(nn_in)[1] != graph_dim(nn_out)[1]) {
-    stop(
-      "Xin and Xout neighbor graphs must have the same number of rows",
-      call. = FALSE
-    )
-  }
+  graphs <- resolve_nn_pair(
+    Xin,
+    Xout,
+    max(k),
+    nn_method_in,
+    metric_in,
+    nn_method_out,
+    metric_out,
+    is_transposed,
+    n_threads,
+    verbose,
+    nn_args_in,
+    nn_args_out,
+    min_search_k,
+    require_dist = FALSE
+  )
+  nn_in <- graphs$nn_in
+  nn_out <- graphs$nn_out
 
   overlap_counts <- neighbor_overlap_counts(
     nn_out$idx,
@@ -362,68 +322,33 @@ local_radius_correlation <- function(
   verbose = FALSE,
   ret_extra = FALSE,
   nn_args_in = list(),
-  nn_args_out = list()
+  nn_args_out = list(),
+  min_search_k = 30L
 ) {
   k <- validate_positive_integer_vector(k, "k")
   n_threads <- validate_n_threads(n_threads)
   statistic <- match.arg(statistic)
   method <- match.arg(method)
   log <- validate_scalar_logical(log, "log")
-  is_transposed <- validate_scalar_logical(is_transposed, "is_transposed")
-  verbose <- validate_scalar_logical(verbose, "verbose")
   ret_extra <- validate_scalar_logical(ret_extra, "ret_extra")
-  nn_args_in <- validate_nn_args(nn_args_in, "nn_args_in")
-  nn_args_out <- validate_nn_args(nn_args_out, "nn_args_out")
-  if (!is.list(Xin) || is.data.frame(Xin)) {
-    validate_nn_backend_args(nn_args_in, nn_method_in, "nn_args_in")
-  }
-  if (!is.list(Xout) || is.data.frame(Xout)) {
-    validate_nn_backend_args(nn_args_out, nn_method_out, "nn_args_out")
-  }
-  max_k <- max(k)
-
-  report_progress("Getting neighbor graph for Xin", verbose = verbose)
-  nn_in <-
-    do.call(
-      resolve_nn_graph,
-      list(
-        X = Xin,
-        k = max_k,
-        nn_method = nn_method_in,
-        metric = metric_in,
-        is_transposed = is_transposed,
-        n_threads = n_threads,
-        verbose = verbose,
-        nn_args = nn_args_in,
-        name = "Xin",
-        require_dist = TRUE
-      )
-    )
-
-  report_progress("Getting neighbor graph for Xout", verbose = verbose)
-  nn_out <-
-    do.call(
-      resolve_nn_graph,
-      list(
-        X = Xout,
-        k = max_k,
-        nn_method = nn_method_out,
-        metric = metric_out,
-        is_transposed = is_transposed,
-        n_threads = n_threads,
-        verbose = verbose,
-        nn_args = nn_args_out,
-        name = "Xout",
-        require_dist = TRUE
-      )
-    )
-
-  if (graph_dim(nn_in)[1] != graph_dim(nn_out)[1]) {
-    stop(
-      "Xin and Xout neighbor graphs must have the same number of rows",
-      call. = FALSE
-    )
-  }
+  graphs <- resolve_nn_pair(
+    Xin,
+    Xout,
+    max(k),
+    nn_method_in,
+    metric_in,
+    nn_method_out,
+    metric_out,
+    is_transposed,
+    n_threads,
+    verbose,
+    nn_args_in,
+    nn_args_out,
+    min_search_k,
+    require_dist = TRUE
+  )
+  nn_in <- graphs$nn_in
+  nn_out <- graphs$nn_out
 
   scale_in <- local_radius_values(nn_in, k, statistic)
   scale_out <- local_radius_values(nn_out, k, statistic)
@@ -545,62 +470,31 @@ mutual_neighbor_correlation <- function(
   verbose = FALSE,
   ret_extra = FALSE,
   nn_args_in = list(),
-  nn_args_out = list()
+  nn_args_out = list(),
+  min_search_k = 30L
 ) {
   k <- validate_positive_integer_vector(k, "k")
   n_threads <- validate_n_threads(n_threads)
   method <- match.arg(method)
-  is_transposed <- validate_scalar_logical(is_transposed, "is_transposed")
-  verbose <- validate_scalar_logical(verbose, "verbose")
   ret_extra <- validate_scalar_logical(ret_extra, "ret_extra")
-  nn_args_in <- validate_nn_args(nn_args_in, "nn_args_in")
-  nn_args_out <- validate_nn_args(nn_args_out, "nn_args_out")
-  if (!is.list(Xin) || is.data.frame(Xin)) {
-    validate_nn_backend_args(nn_args_in, nn_method_in, "nn_args_in")
-  }
-  if (!is.list(Xout) || is.data.frame(Xout)) {
-    validate_nn_backend_args(nn_args_out, nn_method_out, "nn_args_out")
-  }
-  max_k <- max(k)
-
-  report_progress("Getting neighbor graph for Xin", verbose = verbose)
-  nn_in <-
-    do.call(
-      resolve_nn_graph,
-      list(
-        X = Xin,
-        k = max_k,
-        nn_method = nn_method_in,
-        metric = metric_in,
-        is_transposed = is_transposed,
-        n_threads = n_threads,
-        verbose = verbose,
-        nn_args = nn_args_in,
-        name = "Xin"
-      )
-    )
-  report_progress("Getting neighbor graph for Xout", verbose = verbose)
-  nn_out <-
-    do.call(
-      resolve_nn_graph,
-      list(
-        X = Xout,
-        k = max_k,
-        nn_method = nn_method_out,
-        metric = metric_out,
-        is_transposed = is_transposed,
-        n_threads = n_threads,
-        verbose = verbose,
-        nn_args = nn_args_out,
-        name = "Xout"
-      )
-    )
-  if (graph_dim(nn_in)[1] != graph_dim(nn_out)[1]) {
-    stop(
-      "Xin and Xout neighbor graphs must have the same number of rows",
-      call. = FALSE
-    )
-  }
+  graphs <- resolve_nn_pair(
+    Xin,
+    Xout,
+    max(k),
+    nn_method_in,
+    metric_in,
+    nn_method_out,
+    metric_out,
+    is_transposed,
+    n_threads,
+    verbose,
+    nn_args_in,
+    nn_args_out,
+    min_search_k,
+    require_dist = FALSE
+  )
+  nn_in <- graphs$nn_in
+  nn_out <- graphs$nn_out
 
   mutual_neighbor_in <- mutual_neighbor_values(nn_in, k)
   mutual_neighbor_out <- mutual_neighbor_values(nn_out, k)
@@ -734,6 +628,61 @@ compute_nn_graph <-
     )
   }
 
+resolve_nn_pair <- function(
+  Xin,
+  Xout,
+  k,
+  nn_method_in,
+  metric_in,
+  nn_method_out,
+  metric_out,
+  is_transposed,
+  n_threads,
+  verbose,
+  nn_args_in,
+  nn_args_out,
+  min_search_k,
+  require_dist
+) {
+  is_transposed <- validate_scalar_logical(is_transposed, "is_transposed")
+  verbose <- validate_scalar_logical(verbose, "verbose")
+  min_search_k <- validate_positive_integer(min_search_k, "min_search_k")
+  nn_args_in <- validate_nn_args(nn_args_in, "nn_args_in")
+  nn_args_out <- validate_nn_args(nn_args_out, "nn_args_out")
+  if (!is.list(Xin) || is.data.frame(Xin)) {
+    validate_nn_backend_args(nn_args_in, nn_method_in, "nn_args_in")
+  }
+  if (!is.list(Xout) || is.data.frame(Xout)) {
+    validate_nn_backend_args(nn_args_out, nn_method_out, "nn_args_out")
+  }
+
+  resolve <- function(x, method, metric, args, name) {
+    report_progress("Getting neighbor graph for ", name, verbose = verbose)
+    resolve_nn_graph(
+      x,
+      k,
+      method,
+      metric,
+      is_transposed,
+      n_threads,
+      verbose,
+      args,
+      min_search_k,
+      name,
+      require_dist
+    )
+  }
+  nn_in <- resolve(Xin, nn_method_in, metric_in, nn_args_in, "Xin")
+  nn_out <- resolve(Xout, nn_method_out, metric_out, nn_args_out, "Xout")
+  if (nrow(nn_in$idx) != nrow(nn_out$idx)) {
+    stop(
+      "Xin and Xout neighbor graphs must have the same number of rows",
+      call. = FALSE
+    )
+  }
+  list(nn_in = nn_in, nn_out = nn_out)
+}
+
 resolve_nn_graph <-
   function(
     X,
@@ -744,6 +693,7 @@ resolve_nn_graph <-
     n_threads,
     verbose,
     nn_args,
+    min_search_k,
     name = "Nearest-neighbor graph",
     require_dist = FALSE
   ) {
@@ -759,9 +709,14 @@ resolve_nn_graph <-
       X <- prepare_input_matrix(X, name = name, allow_sparse = TRUE)
       n_obs <- if (is_transposed) ncol(X) else nrow(X)
       check_k_for_n_obs(k, n_obs)
+      width <- k
+      init <- nn_args[["init"]]
+      if (nn_method == "nnd" && (is.null(init) || is.character(init))) {
+        width <- min(n_obs - 1L, max(k, min_search_k))
+      }
       nn_graph <- compute_nn_graph(
         X = X,
-        k = k + 1L,
+        k = width + 1L,
         nn_method = nn_method,
         metric = metric,
         n_threads = n_threads,
@@ -769,6 +724,9 @@ resolve_nn_graph <-
         obs = if (is_transposed) "C" else "R",
         nn_args = nn_args
       )
+      if (metric %in% c("correlation", "cosine")) {
+        nn_graph <- fix_angular_graph(nn_graph, X, is_transposed)
+      }
       prepare_supplied_nn_graph(
         nn_graph,
         k = k,
@@ -779,8 +737,36 @@ resolve_nn_graph <-
     }
   }
 
-graph_dim <- function(nn_graph) {
-  dim(nn_graph$idx)
+# rnndescent 0.3.0 computes graph distances in single precision.
+# Only adjust computed values. Supplied graphs retain strict validation.
+fix_angular_graph <- function(graph, x, is_transposed) {
+  d <- graph$dist
+  if (any(!is.finite(d))) {
+    stop("Nonfinite computed distance", call. = FALSE)
+  }
+  tol <- 4 * 2^-23
+  d[d < 0 & d >= -tol] <- 0
+  d[d > 2 & d <= 2 + tol] <- 2
+  near <- which(d > 0 & d <= tol, arr.ind = TRUE)
+  rows <- near[, 1]
+  others <- graph$idx[near]
+  d[near[rows == others, , drop = FALSE]] <- 0
+  for (a in which(rows != others)) {
+    i <- rows[a]
+    j <- others[a]
+    equal <- if (is_transposed) all(x[, i] == x[, j]) else all(x[i, ] == x[j, ])
+    if (equal) d[i, near[a, 2]] <- 0
+  }
+  # A duplicate can now precede a slightly more distant neighbor.
+  for (i in unique(rows[rows != others])) {
+    if (is.unsorted(d[i, ])) {
+      ord <- order(d[i, ])
+      d[i, ] <- d[i, ord]
+      graph$idx[i, ] <- graph$idx[i, ord]
+    }
+  }
+  graph$dist <- d
+  graph
 }
 
 validate_nn_graph <- function(graph, name = "graph") {

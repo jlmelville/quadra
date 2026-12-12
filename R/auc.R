@@ -42,6 +42,8 @@
 #'
 #'   * `av_auc`: the mean AUC over defined queries.
 #'   * `label_av`: a named list of per-label means in first-appearance order.
+#'     If distinct labels print alike, a suffix distinguishes their names
+#'     (for example, `1` and `1.1`).
 #'
 #'   With `ret_extra = TRUE`, the list also contains `query_auc`, with
 #'   `NA_real_` for undefined queries, and the integer `n_defined`. When
@@ -67,6 +69,8 @@ roc_auc <- function(
 #' Aggregation and undefined-query handling are the same as for [roc_auc()].
 #'
 #' @note Quadra uses the Davis-Goadrich area returned by [PRROC::pr.curve()].
+#'   Candidates at the same distance enter the ranking together. If all
+#'   candidates tie, a defined query scores the fraction with matching labels.
 #'
 #' @inheritParams roc_auc
 #' @inheritSection roc_auc Scaling
@@ -167,7 +171,11 @@ validate_auc_inputs <- function(dm, labels, min_rows = 3L) {
 }
 
 pr_auc_scores <- function(positive, negative) {
-  PRROC::pr.curve(positive, negative)$auc.davis.goadrich
+  # Separate score vectors can be identical even with both classes present.
+  PRROC::pr.curve(
+    scores.class0 = c(positive, negative),
+    weights.class0 = rep(c(1, 0), c(length(positive), length(negative)))
+  )$auc.davis.goadrich
 }
 
 roc_auc_scores <- function(positive, negative) {
@@ -179,12 +187,15 @@ summarize_retrieval_auc <- function(
   labels,
   auc_fn,
   ret_extra,
-  query_rows = seq_along(labels)
+  query_rows = seq_along(labels),
+  row_ids = seq_along(labels)
 ) {
   av_auc <- 0
   av_n <- 0
   query_auc <- if (ret_extra) rep(NA_real_, length(query_rows)) else NULL
-  label_names <- unique(as.character(labels))
+  classes <- unique(labels)
+  codes <- match(labels, classes)
+  label_names <- make.unique(as.character(classes))
   ns <- stats::setNames(as.list(integer(length(label_names))), label_names)
   label_av <- stats::setNames(
     as.list(numeric(length(label_names))),
@@ -192,22 +203,23 @@ summarize_retrieval_auc <- function(
   )
   for (j in seq_along(query_rows)) {
     i <- query_rows[j]
-    label_index <- match(as.character(labels[i]), label_names)
+    label_index <- codes[i]
 
-    positive <- labels[-i] == labels[i]
+    positive <- codes[-i] == label_index
     if (!any(positive) || all(positive)) {
       next
     }
     scores <- -distance_row(i)[-i]
     auc <- auc_fn(scores[positive], scores[!positive])
-    if (is.numeric(auc) && length(auc) == 1L && isTRUE(is.finite(auc))) {
-      av_auc <- av_auc + auc
-      av_n <- av_n + 1
-      label_av[[label_index]] <- label_av[[label_index]] + auc
-      ns[[label_index]] <- ns[[label_index]] + 1L
-      if (ret_extra) {
-        query_auc[[j]] <- auc
-      }
+    if (!is.numeric(auc) || length(auc) != 1L || !is.finite(auc)) {
+      stop("Invalid AUC for eligible query row ", row_ids[i], call. = FALSE)
+    }
+    av_auc <- av_auc + auc
+    av_n <- av_n + 1
+    label_av[[label_index]] <- label_av[[label_index]] + auc
+    ns[[label_index]] <- ns[[label_index]] + 1L
+    if (ret_extra) {
+      query_auc[[j]] <- auc
     }
   }
   for (label_index in seq_along(ns)) {
@@ -289,7 +301,8 @@ class_pair_auc <- function(dm, labels, metrics = c("roc", "pr")) {
         },
         labels[rows],
         row_functions[[metric]],
-        TRUE
+        TRUE,
+        row_ids = rows
       )
       result[[metric]][i] <- summary$av_auc
       result[[paste0("n_defined_", metric)]][i] <- summary$n_defined

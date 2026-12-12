@@ -135,3 +135,79 @@ test_that("stress scales residuals before squaring", {
     )
   }
 })
+
+test_that("identical endpoints have zero angular distances before scaling", {
+  pairs <- rbind(c(1, 2), c(3, 4))
+  for (metric in c("cosine", "correlation")) {
+    x <- if (metric == "cosine") {
+      rbind(c(1, 1), c(1, 1), c(1, 0), c(1, 0))
+    } else {
+      rbind(c(1, 0, 0), c(1, 0, 0), c(2, 1, 0), c(2, 1, 0))
+    }
+    for (threads in c(0, 2)) {
+      s <- random_pair_distance_stress(
+        x,
+        3 * x,
+        pairs = pairs,
+        metric_in = metric,
+        metric_out = metric,
+        ret_extra = TRUE,
+        n_threads = threads
+      )
+      expect_identical(s$distance_in, c(0, 0))
+      expect_identical(s$distance_out, c(0, 0))
+      expect_identical(s$stress, 0)
+      expect_warning(
+        bands <- random_pair_distance_band_profile(
+          3 * x,
+          matrix(1:4),
+          pairs = pairs,
+          bands = 1,
+          metric_in = metric,
+          ret_extra = TRUE,
+          n_threads = threads
+        ),
+        "undefined"
+      )
+      expect_identical(bands$profile$radius, 0)
+      expect_identical(bands$profile$normalized_stress, NA_real_)
+      expect_identical(bands$fitted_scale, 0)
+    }
+  }
+  tiny <- matrix(c(0, 1e-17, 1))
+  result <- random_pair_distance_stress(
+    tiny,
+    tiny,
+    pairs = pairs[1, , drop = FALSE],
+    metric_in = "euclidean",
+    ret_extra = TRUE
+  )
+  expect_identical(result$distance_in, 1e-17)
+})
+
+test_that("computed correlation graphs give reusable nonnegative radii", {
+  x <- as.matrix(iris[, 1:4])
+  x <- rbind(x, x)
+  g <- nn_preservation(
+    x,
+    x,
+    k = 5,
+    nn_method_in = "brute",
+    metric_in = "correlation",
+    metric_out = "correlation",
+    ret_extra = TRUE
+  )
+  expect_true(all(g$nn_in$dist[, 1] == 0))
+  expect_equal(local_radius_correlation(g$nn_in, g$nn_out, 5), c(lrc5 = 1))
+  expect_equal(
+    local_radius_correlation(
+      x,
+      x,
+      k = 5,
+      nn_method_in = "brute",
+      metric_in = "correlation",
+      metric_out = "correlation"
+    ),
+    c(lrc5 = 1)
+  )
+})

@@ -11,7 +11,8 @@
 #' @param k Number of reference neighbors per anchor. The anchor is included
 #'   in addition to these neighbors.
 #' @param nn_method_in Reference neighbor search method. Use `"brute"` for
-#'   exact search or `"nnd"` for approximate neighbor descent.
+#'   exhaustive search or `"nnd"` for approximate neighbor descent.
+#' @inheritParams nn_preservation min_search_k
 #' @param nn_in Optional reference neighbor graph, such as `nn_in` from
 #'   a detailed [nn_preservation()] result. Its first `k` non-self indices
 #'   are used in each row. Supplying it skips neighbor search.
@@ -32,6 +33,9 @@
 #'   Automatic neighbor search uses Euclidean ordering. Supplied graphs
 #'   select the patch members in their given order. The Procrustes fit
 #'   always uses the coordinate geometry of `Xin` and `Xout`.
+#'   The search uses single precision. If a large common offset obscures
+#'   small differences, center the reference columns before the search
+#'   or supply a graph computed in double precision.
 #' @section Scaling:
 #' Each alignment uses one patch of `k + 1` observations. With `k` fixed, the
 #' number of fits grows linearly with `N`. The default brute-force reference
@@ -64,9 +68,11 @@ local_procrustes <- function(
   is_transposed = FALSE,
   n_threads = 0,
   nn_in = NULL,
-  ret_extra = FALSE
+  ret_extra = FALSE,
+  min_search_k = 30L
 ) {
   k <- validate_positive_integer(k, "k")
+  min_search_k <- validate_positive_integer(min_search_k, "min_search_k")
   is_transposed <- validate_scalar_logical(is_transposed, "is_transposed")
   n_threads <- validate_n_threads(n_threads)
   ret_extra <- validate_scalar_logical(ret_extra, "ret_extra")
@@ -94,7 +100,8 @@ local_procrustes <- function(
       is_transposed = FALSE,
       n_threads = n_threads,
       verbose = FALSE,
-      nn_args = list()
+      nn_args = list(),
+      min_search_k = min_search_k
     )
   } else {
     nn_in <- prepare_supplied_nn_graph(nn_in, k, name = "nn_in")

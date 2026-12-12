@@ -217,9 +217,10 @@ exact_hits <- vapply(
 )
 ```
 
-There are two ways to get a list of 15 neighbors from the approximate search. You can ask for 15,
-or you can ask for 50 and keep the first 15, as I did above. Compare both lists with the
-exact pixel neighbors, keeping the embedding graphs fixed.
+How much difference does it make that I asked for 50 neighbors and kept the first 15?
+I'll repeat the search with just 15. By default Quadra gives the search at least 30 neighbors
+to work with, so I'll set `min_search_k = 15` for the narrower search. Keep the embedding
+graphs fixed and compare both lists with the exact pixel neighbors.
 
 ```{r mnist-search-audit, eval=FALSE}
 set.seed(416)
@@ -227,6 +228,7 @@ narrow <- nn_preservation(
   x,
   pca_nn$nn_out,
   k = spot_k,
+  min_search_k = spot_k,
   n_threads = 1,
   ret_extra = TRUE
 )
@@ -475,9 +477,11 @@ knitr::include_graphics("figures/mnist-labels.png")
 ```
 :::
 
-The dotted lines mark random retrieval. Each query has 99 same-label candidates out of 999. A higher
-PR AUC in the embedding means same-label images become easier to retrieve. Compare that gain
-with fidelity to the original pixels before interpreting visually separated digits.
+The dotted lines mark the expected ROC AUC for a random ranking (0.5) and the fraction of
+same-digit candidates (99 out of 999) for PR. That fraction gives the precision you'd expect
+from a random selection. A higher PR AUC in the embedding means same-digit images are easier
+to retrieve. Compare that gain with fidelity to the original pixels before interpreting
+visually separated digits.
 
 ### Compare neighborhood sizes for each point
 
