@@ -1,5 +1,16 @@
 # Changelog
 
+## quadra 0.4.2
+
+- [`mutual_neighbor_correlation()`](https://jlmelville.github.io/quadra/reference/mutual_neighbor_correlation.md)
+  counts reciprocal neighbors faster, especially for large `k`. For each
+  requested `k`, counting now takes time proportional to the number of
+  edges in the selected neighborhoods.
+- Quadra rejects empty neighbor graphs and graphs with fewer than `k`
+  columns before allocating memory to check their indices.
+- You can interrupt long trustworthiness and continuity calculations
+  more quickly when you request many values of `k`.
+
 ## quadra 0.4.1
 
 - Reusing a neighbor graph is faster. Quadra now checks the indices for
