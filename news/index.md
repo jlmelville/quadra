@@ -1,5 +1,50 @@
 # Changelog
 
+## quadra 0.4.0
+
+### Neighbor search
+
+- Quadra now asks NN-Descent for at least 30 neighbors when enough rows
+  are available. Narrow searches could miss most of the nearest
+  neighbors, even when comparing a map with itself. The wider search can
+  change scores and increase search time. Set `min_search_k = 1` to
+  restore the previous search width. Supplied graphs and explicit
+  initial graphs keep their own widths. Returned graphs still contain
+  only the requested neighbors.
+- Reusing a graph without self-neighbors takes less time. Quadra still
+  checks the entire index matrix and, for radius correlations, all
+  distances.
+
+### New measures and diagnostics
+
+- [`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md)
+  reports the fraction of neighbors with the query’s label at one or
+  more cutoffs. Use `query_rows` to score selected rows against the full
+  graph and `ret_extra = TRUE` for per-query results.
+- `steadiness_cohesiveness(..., ret_extra = TRUE)` now reports how many
+  sampled groups included each point in each direction. Check `coverage`
+  to distinguish unvisited points from points with no observed loss.
+
+### Fixes
+
+- Quadra now assigns zero cosine and correlation distances to duplicate
+  rows, including those found by approximate searches. Rounding could
+  produce positive stress or a spurious radius correlation even when
+  every observation had an exact copy as its nearest neighbor.
+- [`pr_auc()`](https://jlmelville.github.io/quadra/reference/pr_auc.md)
+  and
+  [`class_pair_auc()`](https://jlmelville.github.io/quadra/reference/class_pair_auc.md)
+  now include queries whose matching and nonmatching candidates have
+  identical sets of distances. AUC summaries also keep distinct numeric
+  labels separate when they print alike.
+- [`gap_index()`](https://jlmelville.github.io/quadra/reference/gap_index.md)
+  now centers and uniformly rescales the embedding before triangulation.
+  If the triangulation omits any points, the function stops instead of
+  scoring the remaining triangles.
+- Long serial calls to
+  [`random_triplet_accuracy()`](https://jlmelville.github.io/quadra/reference/random_triplet_accuracy.md)
+  now respond to interrupts while drawing triplets.
+
 ## quadra 0.3.0
 
 ### New features and requirements

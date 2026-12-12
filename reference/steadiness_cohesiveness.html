@@ -11,7 +11,7 @@ scores indicate better preservation. Class labels are unnecessary."></head><body
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -72,7 +72,8 @@ order. Nonnumeric data-frame columns are ignored in both inputs.</p></dd>
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
 <dd><p>Number of other Euclidean neighbors. The default is the integer
 part of the square root of the number of rows. Distance ties follow
-row order.</p></dd>
+row order. Use at least two neighbors. With <code>k = 1</code>, a point and its
+sole neighbor cannot share a neighbor, so no walk can expand.</p></dd>
 
 
 <dt id="arg-n-iter">n_iter<a class="anchor" aria-label="anchor" href="#arg-n-iter"></a></dt>
@@ -81,17 +82,23 @@ Use <code><a href="https://rdrr.io/r/base/Random.html" class="external-link">set
 
 
 <dt id="arg-ret-extra">ret_extra<a class="anchor" aria-label="anchor" href="#arg-ret-extra"></a></dt>
-<dd><p>If true, also return scores for the reliability map.</p></dd>
+<dd><p>If true, also return pointwise scores and sampling counts.</p></dd>
 
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A named vector of <code>steadiness</code> and <code>cohesiveness</code>. With
-<code>ret_extra = TRUE</code>, returns <code>scores</code> and a row-aligned data frame
-<code>pointwise</code> with both map values. Each map accumulates weighted losses
+<code>ret_extra = TRUE</code>, returns <code>scores</code> and two data frames with a row per
+observation and a column per direction.</p>
+<p><code>coverage</code> counts the sampled groups that included each point, even
+when the group incurred no loss. Zero means the walks missed that
+point. A column of <code>NA</code> means no sampling was necessary because no
+pair showed distortion in that direction.</p>
+<p><code>pointwise</code> gives the reliability maps. Each map accumulates weighted losses
 by partner, averages repeated events with that partner, then rescales
 across observations. Map values depend on the sampled groups. A point
-with no recorded loss receives one. Map means do not recover the
+with no recorded loss receives one, including points the walks missed.
+Check <code>coverage</code> before interpreting a score of one. Map means do not recover the
 global scores. The other direction's global loss can amplify a map
 value's distance from one, so map values can fall below zero.</p>
     </div>

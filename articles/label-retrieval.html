@@ -12,8 +12,8 @@
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Label retrieval">
-<meta name="description" content="Choose ROC or precision-recall AUC and inspect overall, per-label, and per-query retrieval scores.">
-<meta property="og:description" content="Choose ROC or precision-recall AUC and inspect overall, per-label, and per-query retrieval scores.">
+<meta name="description" content="Count matches among the first few neighbors or assess the whole ranking with ROC and precision-recall AUC.">
+<meta property="og:description" content="Count matches among the first few neighbors or assess the whole ranking with ROC and precision-recall AUC.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,10 +71,47 @@
 
     
     
-<p>Use this guide when known labels define what should be retrieved near
-each observation. Choose ROC AUC for rank discrimination across relevant
-and irrelevant candidates. Prefer PR AUC when relevant observations are
-rare and precision among retrieved observations matters.</p>
+<p>If you inspect the five flowers closest to a query, how many belong
+to its species? Use <code><a href="../reference/label_precision.html">label_precision()</a></code> for a fixed number of
+neighbors. To assess the whole ranking, use ROC AUC or precision-recall
+(PR) AUC. I prefer PR AUC when matches are rare and I care about the
+fraction of retrieved observations that match.</p>
+<div class="section level2">
+<h2 id="count-matches-among-the-first-few-neighbors">Count matches among the first few neighbors<a class="anchor" aria-label="anchor" href="#count-matches-among-the-first-few-neighbors"></a>
+</h2>
+<p>Compare the nearest neighbors of each Iris flower before and after
+projecting the measurements onto two principal components. Save both
+graphs so the overlap and label scores use the same neighbors, including
+the same order for ties.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jlmelville.github.io/quadra/">quadra</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">iris_x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span>, <span class="op">-</span><span class="fl">5</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="va">pca_iris</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">prcomp</a></span><span class="op">(</span><span class="va">iris_x</span>, retx <span class="op">=</span> <span class="cn">TRUE</span>, rank. <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">$</span><span class="va">x</span></span>
+<span><span class="va">dout</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist</a></span><span class="op">(</span><span class="va">pca_iris</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nn_preservation.html">nn_preservation</a></span><span class="op">(</span></span>
+<span>  <span class="va">iris_x</span>,</span>
+<span>  <span class="va">pca_iris</span>,</span>
+<span>  nn_method_in <span class="op">=</span> <span class="st">"brute"</span>,</span>
+<span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">depth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">5</span>, <span class="fl">15</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
+<span>  measurements <span class="op">=</span> <span class="fu"><a href="../reference/label_precision.html">label_precision</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">nn_in</span>, <span class="va">iris</span><span class="op">$</span><span class="va">Species</span>, <span class="va">depth</span><span class="op">)</span>,</span>
+<span>  PCA <span class="op">=</span> <span class="fu"><a href="../reference/label_precision.html">label_precision</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">nn_out</span>, <span class="va">iris</span><span class="op">$</span><span class="va">Species</span>, <span class="va">depth</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##              precision1 precision5 precision15</span></span>
+<span><span class="co">## measurements       0.96  0.9466667   0.9302222</span></span>
+<span><span class="co">## PCA                0.96  0.9506667   0.9240000</span></span></code></pre>
+<p>A flower can lose a neighbor and gain another of the same species.
+Its neighbor overlap then falls while its precision stays the same. Each
+query has equal weight. If a flower were the only one of its species, it
+would score zero at every cutoff.</p>
+</div>
+<div class="section level2">
+<h2 id="assess-the-full-ranking">Assess the full ranking<a class="anchor" aria-label="anchor" href="#assess-the-full-ranking"></a>
+</h2>
 <p><code><a href="../reference/roc_auc.html">roc_auc()</a></code> and <code><a href="../reference/pr_auc.html">pr_auc()</a></code> treat each
 observation as a query, rank the remaining observations by distance, and
 regard matching labels as relevant. These are supervised retrieval
@@ -83,16 +120,15 @@ colleagues</a> develop the retrieval view of dimensionality-reduction
 evaluation. <a href="https://doi.org/10.1016/0022-2496(75)90001-2" class="external-link">Bamber</a> relates
 ROC area to ranking probability. For each query, Quadra uses PRROC’s <a href="https://doi.org/10.1145/1143844.1143874" class="external-link">Davis–Goadrich PR
 area</a>.</p>
-<p>Perfect retrieval has AUC 1 for both measures. Random ROC AUC is 0.5.
-The random PR AUC baseline is the prevalence of relevant observations
-among the remaining candidates, so it changes with label imbalance.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jlmelville.github.io/quadra/">quadra</a></span><span class="op">)</span></span>
-<span></span>
-<span><span class="va">iris_x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span>, <span class="op">-</span><span class="fl">5</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="va">pca_iris</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">prcomp</a></span><span class="op">(</span><span class="va">iris_x</span>, retx <span class="op">=</span> <span class="cn">TRUE</span>, rank. <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">$</span><span class="va">x</span></span>
-<span><span class="va">dout</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist</a></span><span class="op">(</span><span class="va">pca_iris</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<p>Perfect retrieval scores 1 for both measures. A random ranking has
+expected ROC AUC 0.5. For precision, a useful reference is the fraction
+of candidates with the query’s label. This gives the no-skill precision
+line on a PR plot.</p>
+<p>Is the area under that line the mean PR AUC of a random ranking? Try
+one matching and one nonmatching candidate. Put the match first and the
+PR AUC is 1. Put it last and the area is 0.25. The two rankings average
+0.625, even though the match makes up half the candidates.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">roc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/roc_auc.html">roc_auc</a></span><span class="op">(</span><span class="va">dout</span>, <span class="va">iris</span><span class="op">$</span><span class="va">Species</span><span class="op">)</span></span>
 <span><span class="va">pr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pr_auc.html">pr_auc</a></span><span class="op">(</span><span class="va">dout</span>, <span class="va">iris</span><span class="op">$</span><span class="va">Species</span><span class="op">)</span></span>
 <span></span>
@@ -105,27 +141,26 @@ among the remaining candidates, so it changes with label imbalance.</p>
 <span><span class="co">## ROC 0.93036 0.99998    0.90212   0.88897</span></span>
 <span><span class="co">## PR  0.87649 0.99995    0.82188   0.80764</span></span></code></pre>
 <p>Every Iris class has 50 observations, so each query has 49 relevant
-candidates among the other 149 and a random PR baseline of about 0.329.
-The overall Iris scores are above their random baselines. Setosa is
-retrieved almost perfectly in this PCA embedding; for versicolor and
-virginica, same-label observations are less consistently ranked ahead of
-the other classes. The difference between ROC and PR values is not
-itself a winner-takes-all comparison: the measures use different
-baselines and emphasize different retrieval behavior.</p>
+candidates among the other 149. Picking flowers at random would give a
+precision of about 0.329 on average. Setosa is retrieved almost
+perfectly in this PCA embedding. For versicolor and virginica,
+same-label observations are less consistently ranked ahead of the other
+classes.</p>
+</div>
 <div class="section level2">
 <h2 id="inspecting-query-level-results">Inspecting Query-Level Results<a class="anchor" aria-label="anchor" href="#inspecting-query-level-results"></a>
 </h2>
-<p>By default, each function returns
+<p>By default, both AUC functions return
 <code>list(av_auc, label_av)</code>. <code>av_auc</code> weights each
-defined query equally; <code>label_av</code> contains per-label means in
+defined query equally. <code>label_av</code> contains per-label means in
 first-appearance order. Set <code>ret_extra = TRUE</code> to append the
 row-aligned <code>query_auc</code> vector and its defined-query
 count.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">roc_detail</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/roc_auc.html">roc_auc</a></span><span class="op">(</span><span class="va">dout</span>, <span class="va">iris</span><span class="op">$</span><span class="va">Species</span>, ret_extra <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">roc_detail</span><span class="op">$</span><span class="va">query_auc</span>, <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 1 1 1 1 1 1</span></span></code></pre>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">roc_detail</span><span class="op">$</span><span class="va">n_defined</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 150</span></span></code></pre>
 <p>All 150 Iris queries are defined. In other data, queries without both
@@ -137,7 +172,7 @@ the overall average is <code>NA_real_</code>.</p>
 each against the other 149 by Euclidean distance. Here each query has 49
 flowers of its own species to retrieve. A species with no defined query
 has mean <code>NA_real_</code> in <code>label_av</code>.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">51L</span>, <span class="fl">101L</span><span class="op">)</span></span>
 <span><span class="va">selected</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/roc_auc.html">roc_auc</a></span><span class="op">(</span></span>
 <span>  coords <span class="op">=</span> <span class="va">pca_iris</span>,</span>
@@ -160,7 +195,7 @@ apart.</p>
 <p>Start with four separated copies of a small grid. In one output, move
 the grids in each column onto one another. In the other, do the same
 within each row.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tile</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>x <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.125</span>, <span class="fl">0</span>, <span class="fl">0.125</span><span class="op">)</span>, y <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.125</span>, <span class="fl">0</span>, <span class="fl">0.125</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">label</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="va">LETTERS</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span>, each <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">tile</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">make_distances</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">cx</span>, <span class="va">cy</span><span class="op">)</span> <span class="op">{</span></span>
@@ -187,7 +222,7 @@ within each row.</p>
 <p>Both outputs give the same PR AUC for each label. Now compare
 two-class ROC AUC in the input and in each output, using the same query
 and candidate IDs for each pair.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">reference</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/class_pair_auc.html">class_pair_auc</a></span><span class="op">(</span><span class="va">din</span>, <span class="va">label</span>, metrics <span class="op">=</span> <span class="st">"roc"</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
 <span>  <span class="va">reference</span>,</span>

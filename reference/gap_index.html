@@ -11,7 +11,7 @@ is compared with the same three observations in the reference coordinates."></he
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -102,7 +102,9 @@ relative area) to 1. Relative areas are invariant to uniform
 rescaling of either space. A shear can preserve them while distorting shape. The triangles
 fill the convex hull, so regions at the boundary participate in the
 result. The triangulation can change with the embedding or the rows
-included. Requires the <code>geometry</code> package.</p>
+included. If the triangulation omits any observation, the calculation
+stops because missing triangles would change both area totals.
+Requires the <code>geometry</code> package.</p>
     </div>
     <div class="section level2">
     <h2 id="scaling">Scaling<a class="anchor" aria-label="anchor" href="#scaling"></a></h2>

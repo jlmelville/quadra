@@ -48,8 +48,14 @@ reuse those objects.
 
 ## How were the maps made?
 
-Use `quadra` from this checkout. The following packages supply the data,
-embedding, plotting, and optional audit methods.
+Use Quadra 0.4.0 or later for the search and coverage options below. The
+tables and figures come from the [0.3.0
+analysis](https://github.com/jlmelville/quadra/tree/7b370cf394459970b15ed4c4b7e4968940527229).
+Even with fixed seeds, the fitted maps can vary across installations. In
+a rerun with R 4.6.2, uwot 0.2.5 and rnndescent 0.3.0, UMAP kept 34.0%
+of the 15 closest pixel neighbors, compared with 34.1% in the original
+fit. Use the row IDs and island memberships from your own fit when
+following individual images.
 
 ``` r
 
@@ -239,10 +245,11 @@ exact_hits <- vapply(
 )
 ```
 
-There are two ways to get a list of 15 neighbors from the approximate
-search. You can ask for 15, or you can ask for 50 and keep the first 15,
-as I did above. Compare both lists with the exact pixel neighbors,
-keeping the embedding graphs fixed.
+How much difference does it make that I asked for 50 neighbors and kept
+the first 15? I’ll repeat the search with just 15. By default Quadra
+gives the search at least 30 neighbors to work with, so I’ll set
+`min_search_k = 15` for the narrower search. Keep the embedding graphs
+fixed and compare both lists with the exact pixel neighbors.
 
 ``` r
 
@@ -251,6 +258,7 @@ narrow <- nn_preservation(
   x,
   pca_nn$nn_out,
   k = spot_k,
+  min_search_k = spot_k,
   n_threads = 1,
   ret_extra = TRUE
 )
@@ -508,10 +516,12 @@ PR  0.431 0.307 0.743
 ![UMAP gives higher per-digit ROC and PR AUC than input pixels and PCA
 for every digit.](figures/mnist-labels.png)
 
-The dotted lines mark random retrieval. Each query has 99 same-label
-candidates out of 999. A higher PR AUC in the embedding means same-label
-images become easier to retrieve. Compare that gain with fidelity to the
-original pixels before interpreting visually separated digits.
+The dotted lines mark the expected ROC AUC for a random ranking (0.5)
+and the fraction of same-digit candidates (99 out of 999) for PR. That
+fraction gives the precision you’d expect from a random selection. A
+higher PR AUC in the embedding means same-digit images are easier to
+retrieve. Compare that gain with fidelity to the original pixels before
+interpreting visually separated digits.
 
 ### Compare neighborhood sizes for each point
 
@@ -1147,6 +1157,19 @@ neighbor has the right digit in t-SNE alone for 30 queries and in UMAP
 alone for 11. By fifteen neighbors, UMAP has a small lead in mean
 precision for these selected queries.
 
+If you already have a neighbor graph, use
+[`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md)
+to count matches. For example, the UMAP graph from the search check
+includes all 5,000 rows. Only the 1,000 audit images act as queries.
+
+``` r
+
+label_precision(umap_nn$nn_out, label, k = c(1, 5, 15), query_rows = audit)
+```
+
+The calculation below starts from coordinates and breaks ties by row
+position. A graph can order tied neighbors differently.
+
 Count matching digits at each depth
 
 ``` r
@@ -1591,6 +1614,9 @@ groups <- steadiness_cohesiveness(
 )
 round(groups$scores, 3)
 
+# Inspect coverage before interpreting the map values.
+colSums(groups$coverage == 0)
+
 # Delineate visible islands using only their two embedding coordinates.
 islands <- dbscan::hdbscan(xy, minPts = 15)$cluster
 members <- split(which(islands > 0), islands[islands > 0])
@@ -1623,6 +1649,13 @@ round(by_island[order(by_island[, "RNX"], decreasing = TRUE), ], 3)
 5 292 0.288 0.697      0.854        0.588
 4  91 0.228 0.737      0.831        0.699
 ```
+
+The table averages over all island members. A point that no walk reached
+contributes one, just like a point with no observed loss. Quadra 0.3.0
+did not record coverage. In the rerun, the Steadiness walks reached all
+1,000 points, but the Cohesiveness walks missed 14. Check each direction
+before interpreting individual scores. A missing count means Quadra
+skipped that direction because no pair showed distortion.
 
 The highest-RNX island also has the smallest mean absolute deformation
 among triangles that touch it. Its high Steadiness is consistent with a
@@ -1680,9 +1713,13 @@ Other digits       6    0.090   0.092
 
 par(mfrow = c(1, 3), mar = c(0.6, 0.6, 2.4, 0.6))
 for (key in c("steadiness", "cohesiveness")) {
+  value <- groups$pointwise[[key]]
+  count <- groups$coverage[[key]]
+  value[is.na(count) | count == 0] <- NA_real_
   vizier::embed_plot(
     xy,
-    x = groups$pointwise[[key]],
+    x = value,
+    NA_color = "grey65",
     color_scheme = "grDevices::Viridis",
     limits = c(0, 1),
     fixed_aspect = TRUE,
@@ -1705,6 +1742,9 @@ vizier::embed_plot(
 other <- island[audit_label[island] != majority]
 points(xy[other, , drop = FALSE], pch = 1, cex = 1.35, lwd = 1.5)
 ```
+
+The code above marks unsampled points in gray. The original figure below
+shows the raw map values.
 
 [![The outlined UMAP island has high local Steadiness and low local
 Cohesiveness. On the full-pool PR AUC map, the six circled images of

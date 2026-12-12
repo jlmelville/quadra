@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -125,8 +125,13 @@ sections reuse those objects.</p>
 <div class="section level2">
 <h2 id="load-the-digits">How were the maps made?<a class="anchor" aria-label="anchor" href="#load-the-digits"></a>
 </h2>
-<p>Use <code>quadra</code> from this checkout. The following packages
-supply the data, embedding, plotting, and optional audit methods.</p>
+<p>Use Quadra 0.4.0 or later for the search and coverage options below.
+The tables and figures come from the <a href="https://github.com/jlmelville/quadra/tree/7b370cf394459970b15ed4c4b7e4968940527229" class="external-link">0.3.0
+analysis</a>. Even with fixed seeds, the fitted maps can vary across
+installations. In a rerun with R 4.6.2, uwot 0.2.5 and rnndescent 0.3.0,
+UMAP kept 34.0% of the 15 closest pixel neighbors, compared with 34.1%
+in the original fit. Use the row IDs and island memberships from your
+own fit when following individual images.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># Run once if the packages are missing:</span></span>
 <span><span class="co"># install.packages("pak")</span></span>
@@ -281,16 +286,19 @@ summary</a>.</p>
 <span>  <span class="op">}</span>,</span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">audit</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<p>There are two ways to get a list of 15 neighbors from the approximate
-search. You can ask for 15, or you can ask for 50 and keep the first 15,
-as I did above. Compare both lists with the exact pixel neighbors,
-keeping the embedding graphs fixed.</p>
+<p>How much difference does it make that I asked for 50 neighbors and
+kept the first 15? I’ll repeat the search with just 15. By default
+Quadra gives the search at least 30 neighbors to work with, so I’ll set
+<code>min_search_k = 15</code> for the narrower search. Keep the
+embedding graphs fixed and compare both lists with the exact pixel
+neighbors.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">416</span><span class="op">)</span></span>
 <span><span class="va">narrow</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nn_preservation.html">nn_preservation</a></span><span class="op">(</span></span>
 <span>  <span class="va">x</span>,</span>
 <span>  <span class="va">pca_nn</span><span class="op">$</span><span class="va">nn_out</span>,</span>
 <span>  k <span class="op">=</span> <span class="va">spot_k</span>,</span>
+<span>  min_search_k <span class="op">=</span> <span class="va">spot_k</span>,</span>
 <span>  n_threads <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
@@ -519,10 +527,12 @@ PR  0.431 0.307 0.743</code></pre>
 <div id="digit-retrieval-plot">
 <p><img src="figures/mnist-labels.png" class="r-plt" alt="UMAP gives higher per-digit ROC and PR AUC than input pixels and PCA for every digit." width="100%"></p>
 </div>
-<p>The dotted lines mark random retrieval. Each query has 99 same-label
-candidates out of 999. A higher PR AUC in the embedding means same-label
-images become easier to retrieve. Compare that gain with fidelity to the
-original pixels before interpreting visually separated digits.</p>
+<p>The dotted lines mark the expected ROC AUC for a random ranking (0.5)
+and the fraction of same-digit candidates (99 out of 999) for PR. That
+fraction gives the precision you’d expect from a random selection. A
+higher PR AUC in the embedding means same-digit images are easier to
+retrieve. Compare that gain with fidelity to the original pixels before
+interpreting visually separated digits.</p>
 <div class="section level3">
 <h3 id="compare-neighborhood-sizes-for-each-point">Compare neighborhood sizes for each point<a class="anchor" aria-label="anchor" href="#compare-neighborhood-sizes-for-each-point"></a>
 </h3>
@@ -1146,9 +1156,17 @@ neighbors and UMAP had higher PR AUC. Even in this group, the first
 neighbor has the right digit in t-SNE alone for 30 queries and in UMAP
 alone for 11. By fifteen neighbors, UMAP has a small lead in mean
 precision for these selected queries.</p>
+<p>If you already have a neighbor graph, use
+<code><a href="../reference/label_precision.html">label_precision()</a></code> to count matches. For example, the UMAP
+graph from the search check includes all 5,000 rows. Only the 1,000
+audit images act as queries.</p>
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/label_precision.html">label_precision</a></span><span class="op">(</span><span class="va">umap_nn</span><span class="op">$</span><span class="va">nn_out</span>, <span class="va">label</span>, k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">5</span>, <span class="fl">15</span><span class="op">)</span>, query_rows <span class="op">=</span> <span class="va">audit</span><span class="op">)</span></span></code></pre></div>
+<p>The calculation below starts from coordinates and breaks ties by row
+position. A graph can order tied neighbors differently.</p>
 <details><summary>
 Count matching digits at each depth
-</summary><div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+</summary><div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">depth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">5L</span>, <span class="fl">15L</span><span class="op">)</span></span>
 <span><span class="va">digit_precision</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span></span>
@@ -1233,7 +1251,7 @@ neighbors and seed 437, it finds six more matching digits than t-SNE at
 perplexity 50 across the 15,000 query-neighbor positions.</p>
 <details><summary>
 Refit the maps and compare the 12 pairs
-</summary><div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+</summary><div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">umap_fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="va">umap</span>, <span class="fu">fit_umap</span><span class="op">(</span><span class="fl">15</span>, <span class="fl">437</span><span class="op">)</span>, <span class="fu">fit_umap</span><span class="op">(</span><span class="fl">30</span>, <span class="fl">414</span><span class="op">)</span>, <span class="fu">fit_umap</span><span class="op">(</span><span class="fl">30</span>, <span class="fl">437</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">tsne_fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu">fit_tsne</span><span class="op">(</span><span class="fl">15</span><span class="op">)</span>, <span class="va">tsne</span>, <span class="fu">fit_tsne</span><span class="op">(</span><span class="fl">50</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">mean_precision</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="fl">100</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="fu">digit_precision</span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span></span>
@@ -1266,7 +1284,7 @@ ties. <a href="https://arxiv.org/abs/2308.00278" class="external-link">Jeon and 
 track gains and losses in class-pair consistency. I use the unrescaled
 fraction from <a href="https://doi.org/10.1111/j.1467-8659.2009.01467.x" class="external-link">Sips and
 colleagues</a>.</p>
-<div class="sourceCode" id="cb37"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb38"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">label_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">maps</span>, <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/label_trustworthiness_continuity.html">label_trustworthiness_continuity</a></span><span class="op">(</span></span>
 <span>    <span class="va">x</span><span class="op">[</span><span class="va">audit</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>,</span>
@@ -1321,7 +1339,7 @@ UMAP           0.997      0.988
  method pair    ROC     PR    DSC
     PCA  5/9 0.0715 0.0282 -0.095
    UMAP  2/8 0.2263 0.2049 -0.005</code></pre>
-<div class="sourceCode" id="cb39"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">xlim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">changes</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="va">d</span><span class="op">$</span><span class="va">PR</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.03</span>, <span class="fl">0.05</span><span class="op">)</span></span>
 <span><span class="va">ylim</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">changes</span>, <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="va">d</span><span class="op">$</span><span class="va">DSC</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.02</span>, <span class="fl">0.02</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4.2</span>, <span class="fl">4.2</span>, <span class="fl">2.2</span>, <span class="fl">0.8</span><span class="op">)</span>, las <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span>
@@ -1368,7 +1386,7 @@ Miller</a> introduced CADI. Quadra follows the normalization in their <a href="h
 picks classes first. Quadra samples eligible triplets uniformly. These
 audit classes are balanced, but class sizes can affect the overall score
 in other data.</p>
-<div class="sourceCode" id="cb40"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb41"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">426</span><span class="op">)</span></span>
 <span><span class="va">angle_triplets</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sample_class_triplets.html">sample_class_triplets</a></span><span class="op">(</span><span class="va">audit_label</span>, n_triplets <span class="op">=</span> <span class="fl">90000</span><span class="op">)</span></span>
 <span><span class="va">angular</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">maps</span>, <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">{</span></span>
@@ -1401,7 +1419,7 @@ in other data.</p>
  anchor endpoints   PCA  UMAP
       3         5 0.075 0.118
       5         3 0.056 0.040</code></pre>
-<div class="sourceCode" id="cb42"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">angle_change</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">angular</span>, <span class="kw">function</span><span class="op">(</span><span class="va">result</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">acos</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">cosine_out</span><span class="op">)</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">acos</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">cosine_in</span><span class="op">)</span><span class="op">)</span> <span class="op">*</span> <span class="fl">180</span> <span class="op">/</span> <span class="va">pi</span></span>
 <span><span class="op">}</span><span class="op">)</span></span>
@@ -1476,7 +1494,7 @@ share of the total triangle area changes. This comparison uses the same
 1,000 audit rows and requires the <code>geometry</code> package. <a href="https://arxiv.org/abs/2607.28324" class="external-link">Ros, Arleo and Paulovich</a>
 introduced the index and provide a <a href="https://codeberg.org/jros/gap-index" class="external-link">reference
 implementation</a>.</p>
-<div class="sourceCode" id="cb43"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb44"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">gap_results</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">maps</span>, <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/gap_index.html">gap_index</a></span><span class="op">(</span></span>
 <span>    <span class="va">x</span><span class="op">[</span><span class="va">audit</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>,</span>
@@ -1503,7 +1521,7 @@ implementation</a>.</p>
 [1] "2" "4" "5"
     input embedding
      0.09      3.45</code></pre>
-<div class="sourceCode" id="cb45"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">xy</span> <span class="op">&lt;-</span> <span class="va">maps</span><span class="op">$</span><span class="va">UMAP</span><span class="op">[</span><span class="va">audit</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
 <span><span class="va">triangle_rows</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">umap_gap</span><span class="op">$</span><span class="va">triangles</span>, <span class="cn">NA_integer_</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">colors</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/grDevices/palettes.html" class="external-link">hcl.colors</a></span><span class="op">(</span><span class="fl">101</span>, <span class="st">"Blue-Red 3"</span><span class="op">)</span></span>
@@ -1560,7 +1578,7 @@ labels. This section requires the <code>dbscan</code> and
 colleagues</a>. Quadra follows <a href="https://github.com/hj-n/zadu" class="external-link">ZADU 0.5.4</a> for shared-neighbor
 and map weights. The authors also provide their <a href="https://github.com/hj-n/steadiness-cohesiveness" class="external-link">original
 implementation</a>.</p>
-<div class="sourceCode" id="cb46"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb47"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">451</span><span class="op">)</span></span>
 <span><span class="va">groups</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/steadiness_cohesiveness.html">steadiness_cohesiveness</a></span><span class="op">(</span></span>
 <span>  <span class="va">x</span><span class="op">[</span><span class="va">audit</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>,</span>
@@ -1568,6 +1586,9 @@ implementation</a>.</p>
 <span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">groups</span><span class="op">$</span><span class="va">scores</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Inspect coverage before interpreting the map values.</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">groups</span><span class="op">$</span><span class="va">coverage</span> <span class="op">==</span> <span class="fl">0</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Delineate visible islands using only their two embedding coordinates.</span></span>
 <span><span class="va">islands</span> <span class="op">&lt;-</span> <span class="fu">dbscan</span><span class="fu">::</span><span class="fu"><a href="https://michael.hahsler.net/dbscan/reference/hdbscan.html" class="external-link">hdbscan</a></span><span class="op">(</span><span class="va">xy</span>, minPts <span class="op">=</span> <span class="fl">15</span><span class="op">)</span><span class="op">$</span><span class="va">cluster</span></span>
@@ -1597,6 +1618,13 @@ implementation</a>.</p>
 2 102 0.303 0.691      0.993        0.791
 5 292 0.288 0.697      0.854        0.588
 4  91 0.228 0.737      0.831        0.699</code></pre>
+<p>The table averages over all island members. A point that no walk
+reached contributes one, just like a point with no observed loss. Quadra
+0.3.0 did not record coverage. In the rerun, the Steadiness walks
+reached all 1,000 points, but the Cohesiveness walks missed 14. Check
+each direction before interpreting individual scores. A missing count
+means Quadra skipped that direction because no pair showed
+distortion.</p>
 <p>The highest-RNX island also has the smallest mean absolute
 deformation among triangles that touch it. Its high Steadiness is
 consistent with a coherent visible island. Its low local Cohesiveness
@@ -1616,7 +1644,7 @@ digits. Keep those same 106 queries. How well can each retrieve its own
 digit when you expand the ranking from the 999 other audit images to all
 4,999 other images? The table gives the median PR AUC for each
 group.</p>
-<div class="sourceCode" id="cb48"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb49"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">audit_pr</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/pr_auc.html">pr_auc</a></span><span class="op">(</span></span>
 <span>  <span class="va">dout</span><span class="op">$</span><span class="va">UMAP</span>,</span>
 <span>  <span class="va">audit_label</span>,</span>
@@ -1643,12 +1671,16 @@ group.</p>
 <pre class="text"><code>             queries audit_PR full_PR
 Digit 1          100    0.862   0.816
 Other digits       6    0.090   0.092</code></pre>
-<div class="sourceCode" id="cb50"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mfrow <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">3</span><span class="op">)</span>, mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.6</span>, <span class="fl">0.6</span>, <span class="fl">2.4</span>, <span class="fl">0.6</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="kw">for</span> <span class="op">(</span><span class="va">key</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"steadiness"</span>, <span class="st">"cohesiveness"</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">value</span> <span class="op">&lt;-</span> <span class="va">groups</span><span class="op">$</span><span class="va">pointwise</span><span class="op">[[</span><span class="va">key</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="va">count</span> <span class="op">&lt;-</span> <span class="va">groups</span><span class="op">$</span><span class="va">coverage</span><span class="op">[[</span><span class="va">key</span><span class="op">]</span><span class="op">]</span></span>
+<span>  <span class="va">value</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/NA.html" class="external-link">is.na</a></span><span class="op">(</span><span class="va">count</span><span class="op">)</span> <span class="op">|</span> <span class="va">count</span> <span class="op">==</span> <span class="fl">0</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA_real_</span></span>
 <span>  <span class="fu">vizier</span><span class="fu">::</span><span class="fu">embed_plot</span><span class="op">(</span></span>
 <span>    <span class="va">xy</span>,</span>
-<span>    x <span class="op">=</span> <span class="va">groups</span><span class="op">$</span><span class="va">pointwise</span><span class="op">[[</span><span class="va">key</span><span class="op">]</span><span class="op">]</span>,</span>
+<span>    x <span class="op">=</span> <span class="va">value</span>,</span>
+<span>    NA_color <span class="op">=</span> <span class="st">"grey65"</span>,</span>
 <span>    color_scheme <span class="op">=</span> <span class="st">"grDevices::Viridis"</span>,</span>
 <span>    limits <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span><span class="op">)</span>,</span>
 <span>    fixed_aspect <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -1670,6 +1702,8 @@ Other digits       6    0.090   0.092</code></pre>
 <span><span class="op">)</span></span>
 <span><span class="va">other</span> <span class="op">&lt;-</span> <span class="va">island</span><span class="op">[</span><span class="va">audit_label</span><span class="op">[</span><span class="va">island</span><span class="op">]</span> <span class="op">!=</span> <span class="va">majority</span><span class="op">]</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/points.html" class="external-link">points</a></span><span class="op">(</span><span class="va">xy</span><span class="op">[</span><span class="va">other</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span>, pch <span class="op">=</span> <span class="fl">1</span>, cex <span class="op">=</span> <span class="fl">1.35</span>, lwd <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span></span></code></pre></div>
+<p>The code above marks unsampled points in gray. The original figure
+below shows the raw map values.</p>
 <p><a href="figures/mnist-group-map.png" target="_blank"><img src="figures/mnist-group-map.png" class="r-plt" alt="The outlined UMAP island has high local Steadiness and low local Cohesiveness. On the full-pool PR AUC map, the six circled images of other digits score below every 1 in the island." width="100%"></a></p>
 <p>Purple indicates low scores and yellow high scores in all three
 panels. The first two outline the island. The last enlarges it and
@@ -1688,7 +1722,7 @@ gain and loss, each measured by a Frobenius norm. Compare scores at
 fixed graph size and <code>k</code>. <a href="https://arxiv.org/abs/2206.13891" class="external-link">Fujiwara et al., equation 3</a>
 Their <a href="https://github.com/takanori-fujiwara/fealm" class="external-link">FEALM
 code</a> implements the comparison.</p>
-<div class="sourceCode" id="cb51"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb52"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span></span>
 <span>    <span class="va">graphs</span>,</span>
@@ -1705,7 +1739,7 @@ audit rows. Look for images that went from zero shared neighbors to at
 least eight, and that never directly listed each other in either space.
 Select the pair with the largest gain, breaking ties by audit row
 positions.</p>
-<div class="sourceCode" id="cb53"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb54"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">audit_graph</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="va">d</span><span class="op">)</span> <span class="op">&lt;-</span> <span class="cn">Inf</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>idx <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/apply.html" class="external-link">apply</a></span><span class="op">(</span><span class="va">d</span>, <span class="fl">1</span>, <span class="kw">function</span><span class="op">(</span><span class="va">row</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/order.html" class="external-link">order</a></span><span class="op">(</span><span class="va">row</span><span class="op">)</span>, <span class="fl">15</span><span class="op">)</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>

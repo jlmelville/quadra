@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -109,9 +109,9 @@ How often does the closer one stay closer?</td>
 <tr class="even">
 <td>Can I retrieve a label?</td>
 <td>
-<code><a href="../reference/roc_auc.html">roc_auc()</a></code> and <code><a href="../reference/pr_auc.html">pr_auc()</a></code> tell you how well
-images of the same digit, for example, rank ahead of the other
-digits.</td>
+<code><a href="../reference/label_precision.html">label_precision()</a></code> counts matches among the first few
+neighbors. <code><a href="../reference/roc_auc.html">roc_auc()</a></code> and <code><a href="../reference/pr_auc.html">pr_auc()</a></code> assess the
+full ranking.</td>
 </tr>
 <tr class="odd">
 <td>Did a patch change shape?</td>
@@ -258,11 +258,40 @@ comparison, vary the parameter of interest. Run stochastic settings over
 the same set of seeds and compare the paired scores. I’d want to see a
 difference hold up across seeds before choosing a setting on its
 strength.</p>
+<p>For example, start with <code>x</code>, <code>fit_umap()</code> and
+the 50-neighbor input graph <code>pca_nn$nn_in</code> from the <a href="mnist-pca-umap.html#spot-check-the-pixel-neighbor-search">MNIST
+search check</a>. That check compares the first 15 neighbors against
+brute force on fixed queries. Check recall at 50 as well if the result
+at 50 will drive your decision.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span><span class="va">triplets</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sample_triplets.html">sample_triplets</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, <span class="fl">5</span><span class="op">)</span></span>
+<span><span class="va">score_fit</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">size</span>, <span class="va">seed</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">y</span> <span class="op">&lt;-</span> <span class="fu">fit_umap</span><span class="op">(</span><span class="va">size</span>, <span class="va">seed</span><span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="../reference/nn_preservation.html">nn_preservation</a></span><span class="op">(</span><span class="va">pca_nn</span><span class="op">$</span><span class="va">nn_in</span>, <span class="va">y</span>, k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">15</span>, <span class="fl">50</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>    triplet <span class="op">=</span> <span class="fu"><a href="../reference/random_triplet_accuracy.html">random_triplet_accuracy</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, triplets <span class="op">=</span> <span class="va">triplets</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">seeds</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">414</span>, <span class="fl">437</span>, <span class="fl">458</span><span class="op">)</span></span>
+<span><span class="va">changes</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span></span>
+<span>  <span class="va">seeds</span>,</span>
+<span>  <span class="kw">function</span><span class="op">(</span><span class="va">seed</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="fu">score_fit</span><span class="op">(</span><span class="fl">30</span>, <span class="va">seed</span><span class="op">)</span> <span class="op">-</span> <span class="fu">score_fit</span><span class="op">(</span><span class="fl">15</span>, <span class="va">seed</span><span class="op">)</span></span>
+<span>  <span class="op">}</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
+<span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>seed <span class="op">=</span> <span class="va">seeds</span>, <span class="va">changes</span><span class="op">)</span></span></code></pre></div>
+<p>Each positive difference favors 30 neighbors for fitting UMAP. Read
+down a column to see how the effect varies across fits. To study the
+effect of <strong>sampling queries</strong>, keep both maps fixed and
+repeat the comparison below with fresh query sets. Within each repeat,
+give both maps the same queries.</p>
 <p>If finding other images of the same digit is the goal, I’d also
-report <strong>same-digit precision at 1, 5 and 15</strong> from the
-map’s neighbor lists. That answers a different question from recovering
-the same individual images. In the MNIST comparison, t-SNE’s same-digit
-lead shrank at each cutoff in all 12 pairings. <a href="mnist-pca-umap.html#does-the-early-lead-depend-on-the-settings">MNIST
+report <strong>same-digit precision at 1, 5 and 15</strong> with
+<code><a href="../reference/label_precision.html">label_precision()</a></code>. That answers a different question from
+recovering the same individual images. In the MNIST comparison, t-SNE’s
+same-digit lead shrank at each cutoff in all 12 pairings. <a href="mnist-pca-umap.html#does-the-early-lead-depend-on-the-settings">MNIST
 fit comparison</a></p>
 <p>For a closer look at the finalists, I’d run
 <code><a href="../reference/exact_rank_profiles.html">exact_rank_profiles()</a></code> on the same few hundred queries
@@ -280,11 +309,19 @@ whole ranking.</p>
 embeddings. With <code>x</code> and <code>maps</code> from the MNIST
 workflow, these 500 queries each rank the other 4,999 images. The mean
 gives each sampled query equal weight.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
 <span><span class="va">queries</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample.int</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, <span class="fl">500</span><span class="op">)</span></span>
 <span><span class="va">profiles</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/exact_rank_profiles.html">exact_rank_profiles</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">maps</span>, k <span class="op">=</span> <span class="fl">15</span>, query_rows <span class="op">=</span> <span class="va">queries</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">profiles</span>, <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">trustworthiness</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">profiles</span>, <span class="kw">function</span><span class="op">(</span><span class="va">p</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="va">p</span><span class="op">$</span><span class="va">trustworthiness</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
+<span>  row <span class="op">=</span> <span class="va">queries</span>,</span>
+<span>  PCA <span class="op">=</span> <span class="va">profiles</span><span class="op">$</span><span class="va">PCA</span><span class="op">$</span><span class="va">retained</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span>,</span>
+<span>  UMAP <span class="op">=</span> <span class="va">profiles</span><span class="op">$</span><span class="va">UMAP</span><span class="op">$</span><span class="va">retained</span><span class="op">[</span>, <span class="fl">1</span><span class="op">]</span></span>
+<span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>The rows of each profile follow <code>queries</code> in order.
+Keeping those positions alongside the neighbor counts lets you look up
+each image even if the coordinates have no row names.</p>
 <p>Subsetting the coordinate matrices also removes candidates and
 changes what the ranks mean. On the same MNIST queries at
 <code>k = 100</code>, 7s retained neighbors better than 0s in the
@@ -410,6 +447,10 @@ Spearman ordering.</p>
 <div class="section level2">
 <h2 id="label-retrieval">Label Retrieval<a class="anchor" aria-label="anchor" href="#label-retrieval"></a>
 </h2>
+<p><code><a href="../reference/label_precision.html">label_precision()</a></code> measures the fraction of a query’s
+first <code>k</code> neighbors that share its label. Use it when a
+reader will inspect only the first few matches. It needs a single graph
+and a label for each row.</p>
 <p><code><a href="../reference/roc_auc.html">roc_auc()</a></code> and <code><a href="../reference/pr_auc.html">pr_auc()</a></code> rank other
 observations by distance from each query and treat matching labels as
 relevant. They require the <a href="https://cran.r-project.org/package=PRROC" class="external-link">PRROC package</a>.</p>

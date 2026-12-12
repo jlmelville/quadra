@@ -22,8 +22,8 @@
 - [Label
   retrieval](https://jlmelville.github.io/quadra/articles/label-retrieval.md):
 
-  Choose ROC or precision-recall AUC and inspect overall, per-label, and
-  per-query retrieval scores.
+  Count matches among the first few neighbors or assess the whole
+  ranking with ROC and precision-recall AUC.
 
 ### Workflows
 

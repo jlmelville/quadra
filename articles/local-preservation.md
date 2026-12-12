@@ -530,10 +530,10 @@ place <- function(centers) {
 separate <- place(list(c(-4, 0), c(4, 0), c(0, 7)))
 merged <- place(list(c(-0.1, 0), c(0.1, 0), c(0, 7)))
 set.seed(451)
-merge_scores <- steadiness_cohesiveness(separate, merged)
+merge <- steadiness_cohesiveness(separate, merged, ret_extra = TRUE)
 set.seed(451)
 split_scores <- steadiness_cohesiveness(merged, separate)
-round(rbind(merge = merge_scores, split = split_scores), 3)
+round(rbind(merge = merge$scores, split = split_scores), 3)
 ```
 
     ##       steadiness cohesiveness
@@ -542,18 +542,68 @@ round(rbind(merge = merge_scores, split = split_scores), 3)
 
 Steadiness falls further for the merge. Cohesiveness falls further for
 the split. Each score summarizes losses between subgroups across random
-walks. For a map, request `ret_extra = TRUE` and inspect the two
-directions for the same rows. [MNIST group
+walks. Use at least two neighbors for these walks. At `k = 1`, a point
+and its only neighbor cannot share a neighbor.
+
+Before coloring a map, check how often the walks reached each point. A
+point the walks missed gets the same value of one as a point that never
+incurred a loss. Here I leave the unvisited points out of the summary.
+
+``` r
+
+count <- merge$coverage$steadiness
+table(visited = count > 0, useNA = "ifany")
+```
+
+    ## visited
+    ## TRUE 
+    ##  240
+
+``` r
+
+summary(merge$pointwise$steadiness[which(count > 0)])
+```
+
+    ##    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+    ##  0.0000  0.3587  0.5565  0.6284  0.9993  1.0000
+
+Check each direction separately. A column of `NA` means Quadra skipped
+the walks because no pair showed distortion in that direction. See the
+[MNIST group
 comparison](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#check-groups-without-digit-labels)
+for an example with real data.
 
 ## Using Existing Neighbor Graphs
 
-For larger datasets,
-[`nn_preservation()`](https://jlmelville.github.io/quadra/reference/nn_preservation.md)
-can use approximate neighbors through
-[rnndescent](https://github.com/jlmelville/rnndescent). If another tool
-already provides one-based nearest-neighbor index matrices, pass them
-directly to
+If you ask for the nearest neighbor of each point, how wide should the
+search graph be? With just one neighbor, the approximate search has very
+few links to follow. Even
+`nn_preservation(x, x, k = 1, min_search_k = 1)` can score close to
+zero. By default Quadra asks for at least 30 neighbors when it can, plus
+one to allow for the point itself. The score still uses just the first
+neighbor.
+
+To choose a width, compare the approximate input graph with brute force
+on a sample of queries, keeping the full candidate pool, distance metric
+and tie rule fixed. [Here’s how I checked the pixel neighbors on
+MNIST](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search).
+If the search finds 98% of the true top `k` neighbors on those queries,
+the mean overlap with a fixed embedding graph can be off by at most
+0.02. Each missing neighbor can change the count by at most one. For the
+difference between two maps the bound doubles to 0.04. Add the fraction
+missed in each output graph if those searches are approximate too. For a
+close call, compare the maps directly on the same queries with exact
+neighbors.
+
+Even brute force in
+[rnndescent](https://github.com/jlmelville/rnndescent) uses single
+precision. If your dense Euclidean coordinates have a large common
+offset, nearby points can round to the same location. Center each column
+with `scale(x, scale = FALSE)` before the search, or supply neighbors
+computed in double precision. Centering can change cosine distances.
+
+If another tool provides one-based nearest-neighbor index matrices, pass
+them directly to
 [`nbr_pres_knn()`](https://jlmelville.github.io/quadra/reference/nbr_pres_knn.md).
 Rows are observations and columns are neighbors in nearest-first order.
 

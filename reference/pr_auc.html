@@ -9,7 +9,7 @@ imbalanced labels."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -85,7 +85,9 @@ excluded from its candidate pool.</p></dd>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list whose first components are:</p><ul><li><p><code>av_auc</code>: the mean AUC over defined queries.</p></li>
-<li><p><code>label_av</code>: a named list of per-label means in first-appearance order.</p></li>
+<li><p><code>label_av</code>: a named list of per-label means in first-appearance order.
+If distinct labels print alike, a suffix distinguishes their names
+(for example, <code>1</code> and <code>1.1</code>).</p></li>
 </ul><p>With <code>ret_extra = TRUE</code>, the list also contains <code>query_auc</code>, with
 <code>NA_real_</code> for undefined queries, and the integer <code>n_defined</code>. When
 supplied, <code>query_rows</code> identifies the returned queries. Means use the
@@ -97,7 +99,9 @@ selected queries. Labels without a defined query have mean <code>NA_real_</code>
     </div>
     <div class="section level2">
     <h2 id="note">Note<a class="anchor" aria-label="anchor" href="#note"></a></h2>
-    <p>Quadra uses the Davis-Goadrich area returned by <code><a href="https://rdrr.io/pkg/PRROC/man/pr.curve.html" class="external-link">PRROC::pr.curve()</a></code>.</p>
+    <p>Quadra uses the Davis-Goadrich area returned by <code><a href="https://rdrr.io/pkg/PRROC/man/pr.curve.html" class="external-link">PRROC::pr.curve()</a></code>.
+Candidates at the same distance enter the ranking together. If all
+candidates tie, a defined query scores the fraction with matching labels.</p>
     </div>
     <div class="section level2">
     <h2 id="scaling">Scaling<a class="anchor" aria-label="anchor" href="#scaling"></a></h2>

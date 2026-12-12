@@ -44,6 +44,8 @@ A list whose first components are:
 - `av_auc`: the mean AUC over defined queries.
 
 - `label_av`: a named list of per-label means in first-appearance order.
+  If distinct labels print alike, a suffix distinguishes their names
+  (for example, `1` and `1.1`).
 
 With `ret_extra = TRUE`, the list also contains `query_auc`, with
 `NA_real_` for undefined queries, and the integer `n_defined`. When
@@ -86,6 +88,7 @@ Grau, Grosse and Keilwagen (2015) describe the PRROC implementation.
 ## See also
 
 [`pr_auc()`](https://jlmelville.github.io/quadra/reference/pr_auc.md),
+[`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md),
 [`class_pair_auc()`](https://jlmelville.github.io/quadra/reference/class_pair_auc.md)
 
 ## Examples

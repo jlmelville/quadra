@@ -11,7 +11,7 @@ you intend to use the map?
 | Who stayed nearby? | [`nn_preservation()`](https://jlmelville.github.io/quadra/reference/nn_preservation.md) counts how many of the original neighbors each point keeps. |
 | Do dense regions stay dense? | [`local_radius_correlation()`](https://jlmelville.github.io/quadra/reference/local_radius_correlation.md) checks whether points with small neighborhood radii in the input still have small radii on the map. |
 | Do distances keep their order? | [`random_triplet_accuracy()`](https://jlmelville.github.io/quadra/reference/random_triplet_accuracy.md) takes a point and two others. How often does the closer one stay closer? |
-| Can I retrieve a label? | [`roc_auc()`](https://jlmelville.github.io/quadra/reference/roc_auc.md) and [`pr_auc()`](https://jlmelville.github.io/quadra/reference/pr_auc.md) tell you how well images of the same digit, for example, rank ahead of the other digits. |
+| Can I retrieve a label? | [`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md) counts matches among the first few neighbors. [`roc_auc()`](https://jlmelville.github.io/quadra/reference/roc_auc.md) and [`pr_auc()`](https://jlmelville.github.io/quadra/reference/pr_auc.md) assess the full ranking. |
 | Did a patch change shape? | [`local_procrustes()`](https://jlmelville.github.io/quadra/reference/local_procrustes.md) aligns the same points in both spaces. See what happened to [one patch of the Swiss roll](https://jlmelville.github.io/quadra/articles/reference-geometry.html#compare-local-shape-after-alignment). |
 | Can a few points dominate the map? | Compare coordinate spread with fitted-scale stress. See [the two digits that set the scale of an LTSA map](https://jlmelville.github.io/quadra/articles/ltsa-map-spread.md). |
 | Did a gap open up? | [`gap_index()`](https://jlmelville.github.io/quadra/reference/gap_index.md) compares triangle areas. See the [gap between three digits](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#inspect-the-gaps-between-digits). |
@@ -136,8 +136,44 @@ the same set of seeds and compare the paired scores. I’d want to see a
 difference hold up across seeds before choosing a setting on its
 strength.
 
+For example, start with `x`, `fit_umap()` and the 50-neighbor input
+graph `pca_nn$nn_in` from the [MNIST search
+check](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search).
+That check compares the first 15 neighbors against brute force on fixed
+queries. Check recall at 50 as well if the result at 50 will drive your
+decision.
+
+``` r
+
+set.seed(42)
+triplets <- sample_triplets(nrow(x), 5)
+score_fit <- function(size, seed) {
+  y <- fit_umap(size, seed)
+  c(
+    nn_preservation(pca_nn$nn_in, y, k = c(15, 50)),
+    triplet = random_triplet_accuracy(x, y, triplets = triplets)
+  )
+}
+seeds <- c(414, 437, 458)
+changes <- t(vapply(
+  seeds,
+  function(seed) {
+    score_fit(30, seed) - score_fit(15, seed)
+  },
+  numeric(3)
+))
+data.frame(seed = seeds, changes)
+```
+
+Each positive difference favors 30 neighbors for fitting UMAP. Read down
+a column to see how the effect varies across fits. To study the effect
+of **sampling queries**, keep both maps fixed and repeat the comparison
+below with fresh query sets. Within each repeat, give both maps the same
+queries.
+
 If finding other images of the same digit is the goal, I’d also report
-**same-digit precision at 1, 5 and 15** from the map’s neighbor lists.
+**same-digit precision at 1, 5 and 15** with
+[`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md).
 That answers a different question from recovering the same individual
 images. In the MNIST comparison, t-SNE’s same-digit lead shrank at each
 cutoff in all 12 pairings. [MNIST fit
@@ -165,7 +201,16 @@ set.seed(42)
 queries <- sample.int(nrow(x), 500)
 profiles <- exact_rank_profiles(x, maps, k = 15, query_rows = queries)
 vapply(profiles, function(p) mean(p$trustworthiness[, 1]), numeric(1))
+head(data.frame(
+  row = queries,
+  PCA = profiles$PCA$retained[, 1],
+  UMAP = profiles$UMAP$retained[, 1]
+))
 ```
+
+The rows of each profile follow `queries` in order. Keeping those
+positions alongside the neighbor counts lets you look up each image even
+if the coordinates have no row names.
 
 Subsetting the coordinate matrices also removes candidates and changes
 what the ranks mean. On the same MNIST queries at `k = 100`, 7s retained
@@ -312,6 +357,11 @@ and local-scale summaries, but not neighbor, triplet, or Spearman
 ordering.
 
 ## Label Retrieval
+
+[`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md)
+measures the fraction of a query’s first `k` neighbors that share its
+label. Use it when a reader will inspect only the first few matches. It
+needs a single graph and a label for each row.
 
 [`roc_auc()`](https://jlmelville.github.io/quadra/reference/roc_auc.md)
 and

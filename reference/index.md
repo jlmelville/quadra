@@ -59,6 +59,8 @@ Compare sampled distances and distance orderings.
 
 Measure label retrieval, centroid consistency, and angular distortion.
 
+- [`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md)
+  : Same-Label Precision at k
 - [`roc_auc()`](https://jlmelville.github.io/quadra/reference/roc_auc.md)
   : Average ROC AUC for Label Retrieval
 - [`pr_auc()`](https://jlmelville.github.io/quadra/reference/pr_auc.md)

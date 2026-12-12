@@ -16,7 +16,8 @@ local_procrustes(
   is_transposed = FALSE,
   n_threads = 0,
   nn_in = NULL,
-  ret_extra = FALSE
+  ret_extra = FALSE,
+  min_search_k = 30L
 )
 ```
 
@@ -38,8 +39,8 @@ local_procrustes(
 
 - nn_method_in:
 
-  Reference neighbor search method. Use `"brute"` for exact search or
-  `"nnd"` for approximate neighbor descent.
+  Reference neighbor search method. Use `"brute"` for exhaustive search
+  or `"nnd"` for approximate neighbor descent.
 
 - is_transposed:
 
@@ -59,6 +60,14 @@ local_procrustes(
 - ret_extra:
 
   Whether to also return the row-aligned residuals and graph.
+
+- min_search_k:
+
+  Minimum number of neighbors to request for an approximate search,
+  before adding one for self. The search uses the larger of this value
+  and `max(k)`, up to the number of other rows. Set to `1` to let `k`
+  alone determine the width. Brute force, supplied graphs and searches
+  initialized with a graph ignore this setting.
 
 ## Value
 
@@ -83,7 +92,10 @@ an intact group can leave its internal patch scores unchanged.
 
 Automatic neighbor search uses Euclidean ordering. Supplied graphs
 select the patch members in their given order. The Procrustes fit always
-uses the coordinate geometry of `Xin` and `Xout`.
+uses the coordinate geometry of `Xin` and `Xout`. The search uses single
+precision. If a large common offset obscures small differences, center
+the reference columns before the search or supply a graph computed in
+double precision.
 
 ## Scaling
 

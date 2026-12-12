@@ -26,7 +26,8 @@ steadiness_cohesiveness(Xin, Xout, k = NULL, n_iter = 150L, ret_extra = FALSE)
 
   Number of other Euclidean neighbors. The default is the integer part
   of the square root of the number of rows. Distance ties follow row
-  order.
+  order. Use at least two neighbors. With `k = 1`, a point and its sole
+  neighbor cannot share a neighbor, so no walk can expand.
 
 - n_iter:
 
@@ -36,18 +37,27 @@ steadiness_cohesiveness(Xin, Xout, k = NULL, n_iter = 150L, ret_extra = FALSE)
 
 - ret_extra:
 
-  If true, also return scores for the reliability map.
+  If true, also return pointwise scores and sampling counts.
 
 ## Value
 
 A named vector of `steadiness` and `cohesiveness`. With
-`ret_extra = TRUE`, returns `scores` and a row-aligned data frame
-`pointwise` with both map values. Each map accumulates weighted losses
-by partner, averages repeated events with that partner, then rescales
-across observations. Map values depend on the sampled groups. A point
-with no recorded loss receives one. Map means do not recover the global
-scores. The other direction's global loss can amplify a map value's
-distance from one, so map values can fall below zero.
+`ret_extra = TRUE`, returns `scores` and two data frames with a row per
+observation and a column per direction.
+
+`coverage` counts the sampled groups that included each point, even when
+the group incurred no loss. Zero means the walks missed that point. A
+column of `NA` means no sampling was necessary because no pair showed
+distortion in that direction.
+
+`pointwise` gives the reliability maps. Each map accumulates weighted
+losses by partner, averages repeated events with that partner, then
+rescales across observations. Map values depend on the sampled groups. A
+point with no recorded loss receives one, including points the walks
+missed. Check `coverage` before interpreting a score of one. Map means
+do not recover the global scores. The other direction's global loss can
+amplify a map value's distance from one, so map values can fall below
+zero.
 
 ## Details
 

@@ -13,7 +13,7 @@ both spaces."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -63,7 +63,8 @@ both spaces.</p>
 <span>  is_transposed <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  n_threads <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  nn_in <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  ret_extra <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  ret_extra <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  min_search_k <span class="op">=</span> <span class="fl">30L</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -87,7 +88,7 @@ in addition to these neighbors.</p></dd>
 
 <dt id="arg-nn-method-in">nn_method_in<a class="anchor" aria-label="anchor" href="#arg-nn-method-in"></a></dt>
 <dd><p>Reference neighbor search method. Use <code>"brute"</code> for
-exact search or <code>"nnd"</code> for approximate neighbor descent.</p></dd>
+exhaustive search or <code>"nnd"</code> for approximate neighbor descent.</p></dd>
 
 
 <dt id="arg-is-transposed">is_transposed<a class="anchor" aria-label="anchor" href="#arg-is-transposed"></a></dt>
@@ -108,6 +109,14 @@ are used in each row. Supplying it skips neighbor search.</p></dd>
 
 <dt id="arg-ret-extra">ret_extra<a class="anchor" aria-label="anchor" href="#arg-ret-extra"></a></dt>
 <dd><p>Whether to also return the row-aligned residuals and graph.</p></dd>
+
+
+<dt id="arg-min-search-k">min_search_k<a class="anchor" aria-label="anchor" href="#arg-min-search-k"></a></dt>
+<dd><p>Minimum number of neighbors to request for an
+approximate search, before adding one for self. The search uses the
+larger of this value and <code>max(k)</code>, up to the number of other rows.
+Set to <code>1</code> to let <code>k</code> alone determine the width. Brute force, supplied
+graphs and searches initialized with a graph ignore this setting.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -131,7 +140,10 @@ A constant reference patch has an undefined residual (<code>NA_real_</code>).
 Moving an intact group can leave its internal patch scores unchanged.</p>
 <p>Automatic neighbor search uses Euclidean ordering. Supplied graphs
 select the patch members in their given order. The Procrustes fit
-always uses the coordinate geometry of <code>Xin</code> and <code>Xout</code>.</p>
+always uses the coordinate geometry of <code>Xin</code> and <code>Xout</code>.
+The search uses single precision. If a large common offset obscures
+small differences, center the reference columns before the search
+or supply a graph computed in double precision.</p>
     </div>
     <div class="section level2">
     <h2 id="scaling">Scaling<a class="anchor" aria-label="anchor" href="#scaling"></a></h2>

@@ -24,7 +24,8 @@ local_radius_correlation(
   verbose = FALSE,
   ret_extra = FALSE,
   nn_args_in = list(),
-  nn_args_out = list()
+  nn_args_out = list(),
+  min_search_k = 30L
 )
 ```
 
@@ -123,6 +124,14 @@ local_radius_correlation(
   nearest-neighbor method for `Xout`, with the same naming and ownership
   rules as `nn_args_in`.
 
+- min_search_k:
+
+  Minimum number of neighbors to request for an approximate search,
+  before adding one for self. The search uses the larger of this value
+  and `max(k)`, up to the number of other rows. Set to `1` to let `k`
+  alone determine the width. Brute force, supplied graphs and searches
+  initialized with a graph ignore this setting.
+
 ## Value
 
 A named numeric vector of local radius correlations, one value for each
@@ -172,12 +181,19 @@ comparison.
 
 ## Scaling
 
-For large datasets, reuse neighbor graphs across embeddings and metrics.
-A graph storing `k` neighbors per observation has `N * k` entries in its
-index matrix and, if supplied, its distance matrix. Brute-force search
-evaluates all pairs. With raw coordinates, consider `"nnd"` for an
-approximate search and check a sample of queries against exact neighbors
-from the full candidate pool.
+Brute force compares all pairs. Approximate search works with a graph
+whose width affects how easily the search finds close neighbors. A very
+narrow search can miss nearly all of them. Increasing the largest `k`
+beyond `min_search_k` also widens the search and can change the scores
+at smaller sizes.
+
+For large datasets, check a sample of queries against all candidates
+with brute force. The [MNIST
+example](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search)
+shows how to check recall. To compare several embeddings, save the input
+graph with `ret_extra = TRUE` and reuse it for each fit. The returned
+graph stores `max(k)` indices per observation and the same number of
+distances when available.
 
 ## References
 

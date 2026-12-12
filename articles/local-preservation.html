@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -515,28 +515,68 @@ and map weights.</p>
 <span><span class="va">separate</span> <span class="op">&lt;-</span> <span class="fu">place</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">4</span>, <span class="fl">0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">7</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">merged</span> <span class="op">&lt;-</span> <span class="fu">place</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">0.1</span>, <span class="fl">0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0.1</span>, <span class="fl">0</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">7</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">451</span><span class="op">)</span></span>
-<span><span class="va">merge_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/steadiness_cohesiveness.html">steadiness_cohesiveness</a></span><span class="op">(</span><span class="va">separate</span>, <span class="va">merged</span><span class="op">)</span></span>
+<span><span class="va">merge</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/steadiness_cohesiveness.html">steadiness_cohesiveness</a></span><span class="op">(</span><span class="va">separate</span>, <span class="va">merged</span>, ret_extra <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">451</span><span class="op">)</span></span>
 <span><span class="va">split_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/steadiness_cohesiveness.html">steadiness_cohesiveness</a></span><span class="op">(</span><span class="va">merged</span>, <span class="va">separate</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>merge <span class="op">=</span> <span class="va">merge_scores</span>, split <span class="op">=</span> <span class="va">split_scores</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>merge <span class="op">=</span> <span class="va">merge</span><span class="op">$</span><span class="va">scores</span>, split <span class="op">=</span> <span class="va">split_scores</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##       steadiness cohesiveness</span></span>
 <span><span class="co">## merge      0.562        0.682</span></span>
 <span><span class="co">## split      0.683        0.602</span></span></code></pre>
 <p>Steadiness falls further for the merge. Cohesiveness falls further
 for the split. Each score summarizes losses between subgroups across
-random walks. For a map, request <code>ret_extra = TRUE</code> and
-inspect the two directions for the same rows. <a href="mnist-pca-umap.html#check-groups-without-digit-labels">MNIST group
-comparison</a></p>
+random walks. Use at least two neighbors for these walks. At
+<code>k = 1</code>, a point and its only neighbor cannot share a
+neighbor.</p>
+<p>Before coloring a map, check how often the walks reached each point.
+A point the walks missed gets the same value of one as a point that
+never incurred a loss. Here I leave the unvisited points out of the
+summary.</p>
+<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">count</span> <span class="op">&lt;-</span> <span class="va">merge</span><span class="op">$</span><span class="va">coverage</span><span class="op">$</span><span class="va">steadiness</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/table.html" class="external-link">table</a></span><span class="op">(</span>visited <span class="op">=</span> <span class="va">count</span> <span class="op">&gt;</span> <span class="fl">0</span>, useNA <span class="op">=</span> <span class="st">"ifany"</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## visited</span></span>
+<span><span class="co">## TRUE </span></span>
+<span><span class="co">##  240</span></span></code></pre>
+<div class="sourceCode" id="cb31"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/summary.html" class="external-link">summary</a></span><span class="op">(</span><span class="va">merge</span><span class="op">$</span><span class="va">pointwise</span><span class="op">$</span><span class="va">steadiness</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="va">count</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##    Min. 1st Qu.  Median    Mean 3rd Qu.    Max. </span></span>
+<span><span class="co">##  0.0000  0.3587  0.5565  0.6284  0.9993  1.0000</span></span></code></pre>
+<p>Check each direction separately. A column of <code>NA</code> means
+Quadra skipped the walks because no pair showed distortion in that
+direction. See the <a href="mnist-pca-umap.html#check-groups-without-digit-labels">MNIST group
+comparison</a> for an example with real data.</p>
 </div>
 <div class="section level2">
 <h2 id="using-existing-neighbor-graphs">Using Existing Neighbor Graphs<a class="anchor" aria-label="anchor" href="#using-existing-neighbor-graphs"></a>
 </h2>
-<p>For larger datasets, <code><a href="../reference/nn_preservation.html">nn_preservation()</a></code> can use
-approximate neighbors through <a href="https://github.com/jlmelville/rnndescent" class="external-link">rnndescent</a>. If
-another tool already provides one-based nearest-neighbor index matrices,
+<p>If you ask for the nearest neighbor of each point, how wide should
+the search graph be? With just one neighbor, the approximate search has
+very few links to follow. Even
+<code>nn_preservation(x, x, k = 1, min_search_k = 1)</code> can score
+close to zero. By default Quadra asks for at least 30 neighbors when it
+can, plus one to allow for the point itself. The score still uses just
+the first neighbor.</p>
+<p>To choose a width, compare the approximate input graph with brute
+force on a sample of queries, keeping the full candidate pool, distance
+metric and tie rule fixed. <a href="mnist-pca-umap.html#spot-check-the-pixel-neighbor-search">Here’s
+how I checked the pixel neighbors on MNIST</a>. If the search finds 98%
+of the true top <code>k</code> neighbors on those queries, the mean
+overlap with a fixed embedding graph can be off by at most 0.02. Each
+missing neighbor can change the count by at most one. For the difference
+between two maps the bound doubles to 0.04. Add the fraction missed in
+each output graph if those searches are approximate too. For a close
+call, compare the maps directly on the same queries with exact
+neighbors.</p>
+<p>Even brute force in <a href="https://github.com/jlmelville/rnndescent" class="external-link">rnndescent</a> uses
+single precision. If your dense Euclidean coordinates have a large
+common offset, nearby points can round to the same location. Center each
+column with <code>scale(x, scale = FALSE)</code> before the search, or
+supply neighbors computed in double precision. Centering can change
+cosine distances.</p>
+<p>If another tool provides one-based nearest-neighbor index matrices,
 pass them directly to <code><a href="../reference/nbr_pres_knn.html">nbr_pres_knn()</a></code>. Rows are observations
 and columns are neighbors in nearest-first order.</p>
-<div class="sourceCode" id="cb29"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb33"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">input_idx</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">1</span>, <span class="fl">3</span>, <span class="fl">2</span>, <span class="fl">1</span>, <span class="fl">5</span>, <span class="fl">3</span>, <span class="fl">4</span>, <span class="fl">3</span><span class="op">)</span>,</span>
 <span>  ncol <span class="op">=</span> <span class="fl">2</span>,</span>

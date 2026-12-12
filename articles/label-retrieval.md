@@ -1,9 +1,53 @@
 # Label retrieval
 
-Use this guide when known labels define what should be retrieved near
-each observation. Choose ROC AUC for rank discrimination across relevant
-and irrelevant candidates. Prefer PR AUC when relevant observations are
-rare and precision among retrieved observations matters.
+If you inspect the five flowers closest to a query, how many belong to
+its species? Use
+[`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md)
+for a fixed number of neighbors. To assess the whole ranking, use ROC
+AUC or precision-recall (PR) AUC. I prefer PR AUC when matches are rare
+and I care about the fraction of retrieved observations that match.
+
+## Count matches among the first few neighbors
+
+Compare the nearest neighbors of each Iris flower before and after
+projecting the measurements onto two principal components. Save both
+graphs so the overlap and label scores use the same neighbors, including
+the same order for ties.
+
+``` r
+
+library(quadra)
+
+iris_x <- as.matrix(iris[, -5])
+pca_iris <- stats::prcomp(iris_x, retx = TRUE, rank. = 2)$x
+dout <- as.matrix(stats::dist(pca_iris))
+```
+
+``` r
+
+fit <- nn_preservation(
+  iris_x,
+  pca_iris,
+  nn_method_in = "brute",
+  ret_extra = TRUE
+)
+depth <- c(1, 5, 15)
+rbind(
+  measurements = label_precision(fit$nn_in, iris$Species, depth),
+  PCA = label_precision(fit$nn_out, iris$Species, depth)
+)
+```
+
+    ##              precision1 precision5 precision15
+    ## measurements       0.96  0.9466667   0.9302222
+    ## PCA                0.96  0.9506667   0.9240000
+
+A flower can lose a neighbor and gain another of the same species. Its
+neighbor overlap then falls while its precision stays the same. Each
+query has equal weight. If a flower were the only one of its species, it
+would score zero at every cutoff.
+
+## Assess the full ranking
 
 [`roc_auc()`](https://jlmelville.github.io/quadra/reference/roc_auc.md)
 and
@@ -18,18 +62,15 @@ retrieval view of dimensionality-reduction evaluation.
 to ranking probability. For each query, Quadra uses PRROC’s
 [Davis–Goadrich PR area](https://doi.org/10.1145/1143844.1143874).
 
-Perfect retrieval has AUC 1 for both measures. Random ROC AUC is 0.5.
-The random PR AUC baseline is the prevalence of relevant observations
-among the remaining candidates, so it changes with label imbalance.
+Perfect retrieval scores 1 for both measures. A random ranking has
+expected ROC AUC 0.5. For precision, a useful reference is the fraction
+of candidates with the query’s label. This gives the no-skill precision
+line on a PR plot.
 
-``` r
-
-library(quadra)
-
-iris_x <- as.matrix(iris[, -5])
-pca_iris <- stats::prcomp(iris_x, retx = TRUE, rank. = 2)$x
-dout <- as.matrix(stats::dist(pca_iris))
-```
+Is the area under that line the mean PR AUC of a random ranking? Try one
+matching and one nonmatching candidate. Put the match first and the PR
+AUC is 1. Put it last and the area is 0.25. The two rankings average
+0.625, even though the match makes up half the candidates.
 
 ``` r
 
@@ -48,18 +89,16 @@ signif(auc_summary, 5)
     ## PR  0.87649 0.99995    0.82188   0.80764
 
 Every Iris class has 50 observations, so each query has 49 relevant
-candidates among the other 149 and a random PR baseline of about 0.329.
-The overall Iris scores are above their random baselines. Setosa is
-retrieved almost perfectly in this PCA embedding; for versicolor and
-virginica, same-label observations are less consistently ranked ahead of
-the other classes. The difference between ROC and PR values is not
-itself a winner-takes-all comparison: the measures use different
-baselines and emphasize different retrieval behavior.
+candidates among the other 149. Picking flowers at random would give a
+precision of about 0.329 on average. Setosa is retrieved almost
+perfectly in this PCA embedding. For versicolor and virginica,
+same-label observations are less consistently ranked ahead of the other
+classes.
 
 ## Inspecting Query-Level Results
 
-By default, each function returns `list(av_auc, label_av)`. `av_auc`
-weights each defined query equally; `label_av` contains per-label means
+By default, both AUC functions return `list(av_auc, label_av)`. `av_auc`
+weights each defined query equally. `label_av` contains per-label means
 in first-appearance order. Set `ret_extra = TRUE` to append the
 row-aligned `query_auc` vector and its defined-query count.
 

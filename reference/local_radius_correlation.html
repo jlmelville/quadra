@@ -13,7 +13,7 @@ distance to the first k nearest non-self neighbors."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.3.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -71,7 +71,8 @@ distance to the first <code>k</code> nearest non-self neighbors.</p>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  ret_extra <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  nn_args_in <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
-<span>  nn_args_out <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span></span>
+<span>  nn_args_out <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>  min_search_k <span class="op">=</span> <span class="fl">30L</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -173,6 +174,14 @@ nearest-neighbor method for <code>Xin</code>. See Details for naming and routing
 nearest-neighbor method for <code>Xout</code>, with the same naming and ownership rules
 as <code>nn_args_in</code>.</p></dd>
 
+
+<dt id="arg-min-search-k">min_search_k<a class="anchor" aria-label="anchor" href="#arg-min-search-k"></a></dt>
+<dd><p>Minimum number of neighbors to request for an
+approximate search, before adding one for self. The search uses the
+larger of this value and <code>max(k)</code>, up to the number of other rows.
+Set to <code>1</code> to let <code>k</code> alone determine the width. Brute force, supplied
+graphs and searches initialized with a graph ignore this setting.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -211,12 +220,17 @@ radii should be handled before requesting a log-scale comparison.</p>
     <h2 id="scaling">Scaling<a class="anchor" aria-label="anchor" href="#scaling"></a></h2>
 
 
-<p>For large datasets, reuse neighbor graphs across embeddings and metrics.
-A graph storing <code>k</code> neighbors per observation has <code>N * k</code> entries in its
-index matrix and, if supplied, its distance matrix. Brute-force search
-evaluates all pairs. With raw coordinates, consider <code>"nnd"</code> for an
-approximate search and check a sample of queries against exact neighbors
-from the full candidate pool.</p>
+<p>Brute force compares all pairs. Approximate search works with a graph
+whose width affects how easily the search finds close neighbors. A very
+narrow search can miss nearly all of them. Increasing the largest <code>k</code>
+beyond <code>min_search_k</code> also widens the search and can change the scores
+at smaller sizes.</p>
+<p>For large datasets, check a sample of queries against all candidates
+with brute force. The <a href="https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search">MNIST example</a>
+shows how to check recall. To compare several embeddings, save the input
+graph with <code>ret_extra = TRUE</code> and reuse it for each fit. The returned
+graph stores <code>max(k)</code> indices per observation and the same number of
+distances when available.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

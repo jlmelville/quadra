@@ -45,6 +45,8 @@ A list whose first components are:
 - `av_auc`: the mean AUC over defined queries.
 
 - `label_av`: a named list of per-label means in first-appearance order.
+  If distinct labels print alike, a suffix distinguishes their names
+  (for example, `1` and `1.1`).
 
 With `ret_extra = TRUE`, the list also contains `query_auc`, with
 `NA_real_` for undefined queries, and the integer `n_defined`. When
@@ -60,6 +62,9 @@ Aggregation and undefined-query handling are the same as for
 
 Quadra uses the Davis-Goadrich area returned by
 [`PRROC::pr.curve()`](https://rdrr.io/pkg/PRROC/man/pr.curve.html).
+Candidates at the same distance enter the ranking together. If all
+candidates tie, a defined query scores the fraction with matching
+labels.
 
 ## Scaling
 
