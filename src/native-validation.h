@@ -1,9 +1,11 @@
 #ifndef QUADRA_NATIVE_VALIDATION_H
 #define QUADRA_NATIVE_VALIDATION_H
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <vector>
 
 #include <Rcpp.h>
 
@@ -47,6 +49,18 @@ inline int checked_matrix_extent(R_xlen_t length, const char *name) {
     Rcpp::stop("length of %s exceeds the R matrix dimension limit", name);
   }
   return static_cast<int>(length);
+}
+
+// Check the product once before allocating or computing offsets into a matrix.
+template <typename T>
+std::size_t checked_matrix_size(std::size_t rows, std::size_t cols,
+                                const char *name) {
+  const auto limit = std::min(static_cast<std::size_t>(R_XLEN_T_MAX),
+                              std::vector<T>().max_size());
+  if (rows != 0 && cols > limit / rows) {
+    Rcpp::stop("%s exceeds the supported matrix size", name);
+  }
+  return rows * cols;
 }
 
 } // namespace quadra

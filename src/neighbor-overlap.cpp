@@ -17,6 +17,9 @@ namespace {
 template <int RTYPE> List scan_neighbor_rows(const Matrix<RTYPE> &idx) {
   const int n = idx.nrow();
   const int width = idx.ncol();
+  if (n < 1 || width < 1) {
+    stop("idx must have at least one row and one column");
+  }
   std::vector<int> last_seen(n, -1);
   bool non_integer = false;
   bool out_of_range = false;
@@ -68,7 +71,7 @@ std::vector<quadra::detail::KQuery> prepare_k_queries(const IntegerVector &k,
   }
 
   std::vector<quadra::detail::KQuery> queries;
-  queries.reserve(k.size());
+  queries.reserve(std::min(static_cast<std::size_t>(k.size()), max_cols));
   for (R_xlen_t i = 0; i < k.size(); ++i) {
     if (k[i] == NA_INTEGER || k[i] < 1) {
       stop("k must contain positive integers");
@@ -77,21 +80,30 @@ std::vector<quadra::detail::KQuery> prepare_k_queries(const IntegerVector &k,
     if (value > max_cols) {
       stop("k cannot be larger than the number of columns in idx or ref_idx");
     }
+    if (queries.size() == max_cols) {
+      stop("k must contain unique values");
+    }
     queries.push_back({value, static_cast<std::size_t>(i)});
   }
 
-  std::stable_sort(
+  std::sort(
       queries.begin(), queries.end(),
       [](const quadra::detail::KQuery &lhs, const quadra::detail::KQuery &rhs) {
         return lhs.value < rhs.value;
       });
+  for (std::size_t i = 1; i < queries.size(); ++i) {
+    if (queries[i].value == queries[i - 1].value) {
+      stop("k must contain unique values");
+    }
+  }
   return queries;
 }
 
 std::vector<std::size_t> copy_neighbor_indices(const NumericMatrix &idx,
                                                std::size_t n_cols) {
   const std::size_t n_obs = idx.nrow();
-  std::vector<std::size_t> copied(n_obs * n_cols);
+  std::vector<std::size_t> copied(quadra::checked_matrix_size<std::size_t>(
+      n_obs, n_cols, "neighbor-index copy"));
 
   for (std::size_t col = 0; col < n_cols; ++col) {
     for (std::size_t row = 0; row < n_obs; ++row) {
@@ -118,11 +130,13 @@ IntegerMatrix neighbor_overlap_counts(const NumericMatrix &idx,
   const std::size_t n_obs = idx.nrow();
   const std::size_t max_k = queries.back().value;
   const std::size_t thread_count = quadra::checked_thread_count(n_threads);
+  const auto cells = quadra::checked_matrix_size<int>(
+      n_obs, queries.size(), "neighbor-overlap output");
 
   const auto idx_cpp = copy_neighbor_indices(idx, max_k);
   const auto ref_idx_cpp = copy_neighbor_indices(ref_idx, max_k);
 
-  std::vector<int> counts(n_obs * n_sizes, 0);
+  std::vector<int> counts(cells, 0);
   quadra::detail::compute_overlap_counts(idx_cpp, ref_idx_cpp, n_obs, queries,
                                          counts, thread_count);
 

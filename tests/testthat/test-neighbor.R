@@ -97,6 +97,20 @@ test_that("nearest-neighbor matrix preservation validates inputs", {
   }
 })
 
+test_that("impossible graph dimensions are rejected before scanning indices", {
+  for (idx in list(matrix(integer(), 4, 0), matrix(numeric(), 0, 2))) {
+    expect_error(
+      nbr_pres_knn(idx, idx, k = 1),
+      "kin idx must have at least one row and one column"
+    )
+  }
+  short <- matrix(NA_integer_, 4, 1)
+  expect_error(
+    nbr_pres_knn(short, short, k = 2),
+    "at least 2 non-self neighbors"
+  )
+})
+
 test_that("nearest-neighbor matrix preservation normalizes self-neighbors", {
   self_only <- matrix(seq_len(4), ncol = 1)
   expect_error(

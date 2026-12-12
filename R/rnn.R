@@ -786,7 +786,19 @@ fix_angular_graph <- function(graph, x, is_transposed) {
   graph
 }
 
-validate_nn_graph <- function(graph, name = "graph") {
+check_nn_graph_width <- function(width, k, name) {
+  if (width < k) {
+    stop(
+      name,
+      " does not contain at least ",
+      k,
+      " non-self neighbors in every row",
+      call. = FALSE
+    )
+  }
+}
+
+validate_nn_graph <- function(graph, name, k) {
   if (!is.list(graph) || is.null(graph$idx) || !is.matrix(graph$idx)) {
     stop(
       name,
@@ -807,6 +819,11 @@ validate_nn_graph <- function(graph, name = "graph") {
   if (!is.numeric(idx)) {
     stop(name, " idx must be a numeric matrix", call. = FALSE)
   }
+  if (nrow(idx) == 0L || ncol(idx) == 0L) {
+    stop(name, " idx must have at least one row and one column", call. = FALSE)
+  }
+  check_k_for_n_obs(k, nrow(idx))
+  check_nn_graph_width(ncol(idx), k, name)
   check <- scan_neighbor_indices(idx)
   if (check$non_integer) {
     stop(name, " idx must contain finite integer indices", call. = FALSE)
@@ -867,8 +884,7 @@ prepare_supplied_nn_graph <- function(
   require_dist = FALSE,
   warn_self = TRUE
 ) {
-  self <- validate_nn_graph(graph, name)
-  check_k_for_n_obs(k, nrow(graph$idx))
+  self <- validate_nn_graph(graph, name, k)
   if (require_dist && is.null(graph$dist)) {
     stop(
       name,
@@ -890,16 +906,6 @@ prepare_supplied_nn_graph <- function(
 
   idx <- graph$idx
   dist <- graph$dist
-  # Each row contains at most one self-index after duplicate validation.
-  if (ncol(idx) - self < k) {
-    stop(
-      name,
-      " does not contain at least ",
-      k,
-      " non-self neighbors in every row",
-      call. = FALSE
-    )
-  }
   if (!self) {
     if (ncol(idx) > k) {
       idx <- idx[, seq_len(k), drop = FALSE]
@@ -911,6 +917,8 @@ prepare_supplied_nn_graph <- function(
     }
     return(graph)
   }
+  # At least one row loses its self-index, and no row can lose more than one.
+  check_nn_graph_width(ncol(idx) - 1L, k, name)
   n <- nrow(idx)
   idx_out <- matrix(idx[NA_integer_], nrow = n, ncol = k)
   dist_out <- if (!is.null(dist)) {

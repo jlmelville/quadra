@@ -10,6 +10,32 @@
 
 using namespace Rcpp;
 
+namespace {
+
+// Bound the control vector before reserving space for a copy. Check for
+// duplicates without sorting so result columns and rows retain caller order.
+void check_unique_positions(const IntegerVector &values, std::size_t available,
+                            const char *name) {
+  if (static_cast<std::size_t>(values.size()) > available ||
+      (values.size() > 1 && Rf_any_duplicated(values, FALSE))) {
+    stop("%s must contain unique values", name);
+  }
+}
+
+void validate_query_rows(const IntegerVector &rows, int n_obs) {
+  if (rows.size() == 0) {
+    stop("query_rows must be nonempty");
+  }
+  check_unique_positions(rows, n_obs, "query_rows");
+  for (const int row : rows) {
+    if (row < 1 || row > n_obs) {
+      stop("query_rows contains a position outside the reference");
+    }
+  }
+}
+
+} // namespace
+
 int validate_exact_distance_matrices(const NumericMatrix &din,
                                      const NumericMatrix &dout) {
   if (din.nrow() != dout.nrow() || din.ncol() != dout.ncol()) {
@@ -126,7 +152,7 @@ std::vector<std::size_t> validate_rank_penalty_ks(const IntegerVector &k,
   if (k.size() < 1) {
     stop("k must be nonempty");
   }
-
+  check_unique_positions(k, (n_obs - 1) / 2, "k");
   std::vector<std::size_t> rank_ks;
   rank_ks.reserve(k.size());
   for (R_xlen_t i = 0; i < k.size(); ++i) {
@@ -151,13 +177,14 @@ NumericVector rank_penalty_scores(const NumericMatrix &din,
   std::vector<double> penalties(rank_ks.size(), 0);
 
   for (std::size_t i = 0; i < n_obs; ++i) {
-    if (i % 16 == 0) {
-      Rcpp::checkUserInterrupt();
-    }
     const auto ranks_in = row_ranks_first_ties(din, i);
     const auto ranks_out = row_ranks_first_ties(dout, i);
 
     for (std::size_t j = 0; j < n_obs; ++j) {
+      // A single row can require a pass over many cutoffs per neighbor.
+      if (j % 1024 == 0) {
+        Rcpp::checkUserInterrupt();
+      }
       if (j == i) {
         continue;
       }
@@ -193,6 +220,7 @@ double rnx_auc_direct(const NumericMatrix &din, const NumericMatrix &dout) {
 
 std::vector<std::size_t> validate_rnx_curve_ks(const IntegerVector &k,
                                                std::size_t n_ranks) {
+  check_unique_positions(k, n_ranks - 1, "k");
   std::vector<std::size_t> rank_ks;
   rank_ks.reserve(k.size());
   for (R_xlen_t i = 0; i < k.size(); ++i) {
@@ -269,6 +297,9 @@ void set_row_penalties(const std::vector<std::size_t> &ranks_in,
                        std::size_t result_row, NumericMatrix &trustworthiness,
                        NumericMatrix &continuity) {
   for (std::size_t col = 0; col < rank_ks.size(); ++col) {
+    if (col % 16 == 0) {
+      Rcpp::checkUserInterrupt();
+    }
     const auto rank_k = rank_ks[col];
     double false_penalty = 0;
     double missing_penalty = 0;
@@ -296,14 +327,12 @@ List pointwise_rank_preservation_exact(const NumericMatrix &din,
   const int n_obs = validate_exact_distance_matrices(din, dout);
   const int n_sizes = quadra::checked_matrix_extent(k.size(), "k");
   const auto rank_ks = validate_rank_penalty_ks(k, n_obs);
+  quadra::checked_matrix_size<double>(n_obs, n_sizes, "pointwise rank output");
   NumericMatrix trustworthiness(n_obs, n_sizes);
   NumericMatrix continuity(n_obs, n_sizes);
   const auto normalizers = penalty_normalizers(n_obs, rank_ks);
 
   for (int i = 0; i < n_obs; ++i) {
-    if (i % 16 == 0) {
-      Rcpp::checkUserInterrupt();
-    }
     const auto ranks_in = row_ranks_first_ties(din, i);
     const auto ranks_out = row_ranks_first_ties(dout, i);
     set_row_penalties(ranks_in, ranks_out, rank_ks, normalizers, i,
@@ -321,6 +350,7 @@ List pointwise_rnx_exact(const NumericMatrix &din, const NumericMatrix &dout,
   const int n_sizes = quadra::checked_matrix_extent(k.size(), "k");
   const std::size_t n_ranks = n_obs - 1;
   const auto rank_ks = validate_rnx_curve_ks(k, n_ranks);
+  quadra::checked_matrix_size<double>(n_obs, n_sizes, "pointwise RNX output");
   NumericVector auc(n_obs);
   NumericMatrix curve(n_obs, n_sizes);
   std::vector<double> histogram(n_ranks + 1, 0);
@@ -431,6 +461,9 @@ List coordinate_rank_profiles(const NumericMatrix &input,
       quadra::checked_matrix_extent(query_rows.size(), "query_rows");
   const int n_sizes = quadra::checked_matrix_extent(k.size(), "k");
   const auto sizes = validate_rank_penalty_ks(k, n);
+  validate_query_rows(query_rows, n);
+  quadra::checked_matrix_size<double>(n_queries, n_sizes,
+                                      "rank profile output");
   const auto normalizers = penalty_normalizers(n, sizes);
   const auto max_k = mrre ? *std::max_element(sizes.begin(), sizes.end()) : 0;
   std::vector<double> errors(max_k + 1), mrre_normalizers(max_k + 1);
@@ -450,13 +483,11 @@ List coordinate_rank_profiles(const NumericMatrix &input,
   }
   std::vector<double> distances(n), histogram(n), row_counts(n);
   for (int q = 0; q < n_queries; ++q) {
-    if (query_rows[q] < 1 || query_rows[q] > n) {
-      stop("query_rows contains a position outside the reference");
-    }
     const int anchor = query_rows[q] - 1;
     checkUserInterrupt();
     const auto reference = euclidean_row_ranks(input, anchor, distances);
     for (std::size_t m = 0; m < maps.size(); ++m) {
+      checkUserInterrupt();
       const auto embedded = euclidean_row_ranks(maps[m], anchor, distances);
       auto &p = profiles[m];
       set_row_penalties(reference, embedded, sizes, normalizers, q,

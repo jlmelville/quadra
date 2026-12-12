@@ -2,6 +2,12 @@
 # cover cheap guards before narrowing, allocation, indexing, or thread setup.
 # Public semantics are tested through exported R functions.
 
+test_that("the native graph scanner rejects empty dimensions", {
+  for (idx in list(matrix(integer(), 4, 0), matrix(numeric(), 0, 2))) {
+    expect_error(scan_neighbor_indices(idx), "at least one row and one column")
+  }
+})
+
 test_that("copied neighbor indices are safe to use as offsets", {
   idx <- matrix(c(2, 1), ncol = 1)
   for (value in c(NA_real_, NaN, Inf, 0, 1.5, 3)) {
@@ -42,6 +48,17 @@ test_that("neighbor-overlap native boundary protects unchecked access", {
   expect_error(
     neighbor_overlap_counts(idx, idx, 1L, .Machine$integer.max + 1),
     "supported integer range"
+  )
+})
+
+test_that("native overlap requires unique cutoffs and preserves their order", {
+  idx <- rbind(c(2, 3, 4), c(3, 4, 1), c(4, 1, 2), c(1, 2, 3))
+  for (k in list(c(2L, 1L, 2L), rep(1L, 4))) {
+    expect_error(neighbor_overlap_counts(idx, idx, k), "k must contain unique")
+  }
+  expect_identical(
+    neighbor_overlap_counts(idx, idx, c(2L, 1L)),
+    cbind(rep(2L, 4), rep(1L, 4))
   )
 })
 
@@ -132,6 +149,27 @@ test_that("exact-rank native boundaries protect matrix indexing", {
     trustworthiness_exact_multi(square, square, 2L),
     "less than half"
   )
+})
+
+test_that("native rank routines reject duplicate cutoffs and query rows", {
+  square <- diag(7)
+  k <- c(2L, 1L, 2L)
+  for (score in list(
+    trustworthiness_exact_multi,
+    continuity_exact_multi,
+    pointwise_rank_preservation_exact,
+    rnx_curve_direct,
+    pointwise_rnx_exact
+  )) {
+    expect_error(score(square, square, k), "k must contain unique values")
+  }
+  profiles <- function(k, rows) {
+    coordinate_rank_profiles(square, list(square), k, FALSE, rows)
+  }
+  expect_error(profiles(k, 1:3), "k must contain unique values")
+  expect_error(profiles(1L, c(2L, 1L, 2L)), "query_rows must contain unique")
+  expect_error(profiles(1L, integer()), "query_rows must be nonempty")
+  expect_error(profiles(1L, c(1L, NA_integer_)), "outside the reference")
 })
 
 test_that("explicit-triplet native boundary protects native indexing", {
