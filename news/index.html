@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.0</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -39,6 +39,11 @@
       <small>Source: <a href="https://github.com/jlmelville/quadra/blob/master/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.4.1" id="quadra-041">quadra 0.4.1<a class="anchor" aria-label="anchor" href="#quadra-041"></a></h2>
+<ul><li>Reusing a neighbor graph is faster. Quadra now checks the indices for invalid values, duplicates and self-neighbors in one pass, including columns beyond the largest requested <code>k</code>.</li>
+<li>You can now interrupt <code><a href="../reference/random_triplet_accuracy.html">random_triplet_accuracy()</a></code> while it samples triplets in parallel. With the same seed and thread count, it draws the same triplets as in 0.4.0.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.0" id="quadra-040">quadra 0.4.0<a class="anchor" aria-label="anchor" href="#quadra-040"></a></h2>
 <div class="section level3">
