@@ -1,12 +1,46 @@
 ---
 title: "Label retrieval"
-description: "Choose ROC or precision-recall AUC and inspect overall, per-label, and per-query retrieval scores."
+description: "Count matches among the first few neighbors or assess the whole ranking with ROC and precision-recall AUC."
 ---
 
-Use this guide when known labels define what should be retrieved near each
-observation. Choose ROC AUC for rank discrimination across relevant and
-irrelevant candidates. Prefer PR AUC when relevant observations are rare and
-precision among retrieved observations matters.
+If you inspect the five flowers closest to a query, how many belong to its species?
+Use `label_precision()` for a fixed number of neighbors. To assess the whole ranking,
+use ROC AUC or precision-recall (PR) AUC. I prefer PR AUC when matches are rare
+and I care about the fraction of retrieved observations that match.
+
+## Count matches among the first few neighbors
+
+Compare the nearest neighbors of each Iris flower before and after projecting
+the measurements onto two principal components. Save both graphs so the overlap
+and label scores use the same neighbors, including the same order for ties.
+
+```{r label-retrieval-setup}
+library(quadra)
+
+iris_x <- as.matrix(iris[, -5])
+pca_iris <- stats::prcomp(iris_x, retx = TRUE, rank. = 2)$x
+dout <- as.matrix(stats::dist(pca_iris))
+```
+
+```{r label-precision}
+fit <- nn_preservation(
+  iris_x,
+  pca_iris,
+  nn_method_in = "brute",
+  ret_extra = TRUE
+)
+depth <- c(1, 5, 15)
+rbind(
+  measurements = label_precision(fit$nn_in, iris$Species, depth),
+  PCA = label_precision(fit$nn_out, iris$Species, depth)
+)
+```
+
+A flower can lose a neighbor and gain another of the same species. Its neighbor
+overlap then falls while its precision stays the same. Each query has equal weight.
+If a flower were the only one of its species, it would score zero at every cutoff.
+
+## Assess the full ranking
 
 `roc_auc()` and `pr_auc()` treat each observation as a query, rank the remaining
 observations by distance, and regard matching labels as relevant. These are
@@ -25,14 +59,6 @@ Is the area under that line the mean PR AUC of a random ranking? Try one
 matching and one nonmatching candidate. Put the match first and the PR AUC
 is 1. Put it last and the area is 0.25. The two rankings average 0.625,
 even though the match makes up half the candidates.
-
-```{r label-retrieval-setup}
-library(quadra)
-
-iris_x <- as.matrix(iris[, -5])
-pca_iris <- stats::prcomp(iris_x, retx = TRUE, rank. = 2)$x
-dout <- as.matrix(stats::dist(pca_iris))
-```
 
 ```{r overall-and-label-auc}
 roc <- roc_auc(dout, iris$Species)
@@ -74,8 +100,8 @@ consistently ranked ahead of the other classes.
 
 ## Inspecting Query-Level Results
 
-By default, each function returns `list(av_auc, label_av)`. `av_auc` weights
-each defined query equally; `label_av` contains per-label means in
+By default, both AUC functions return `list(av_auc, label_av)`. `av_auc` weights
+each defined query equally. `label_av` contains per-label means in
 first-appearance order. Set `ret_extra = TRUE` to append the row-aligned
 `query_auc` vector and its defined-query count.
 

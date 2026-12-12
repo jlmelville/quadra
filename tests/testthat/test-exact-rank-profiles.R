@@ -105,8 +105,9 @@ test_that("scalar exact rank penalty returns remain unchanged", {
   trust <- trustworthiness(fixture$din, fixture$dout, k = 1)
   cont <- continuity(fixture$din, fixture$dout, k = 1)
 
-  expect_identical(trust, trustworthiness_exact(fixture$din, fixture$dout, 1L))
-  expect_identical(cont, continuity_exact(fixture$din, fixture$dout, 1L))
+  # At k = 1 the rank penalties sum to 3 and 4, with denominator 30.
+  expect_identical(trust, 1 - 2 * 3 / 30)
+  expect_identical(cont, 1 - 2 * 4 / 30)
   expect_null(names(trust))
   expect_null(names(cont))
 })

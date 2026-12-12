@@ -21,14 +21,6 @@ rnx_curve_direct <- function(din, dout, k) {
     .Call(`_quadra_rnx_curve_direct`, din, dout, k)
 }
 
-trustworthiness_exact <- function(din, dout, k) {
-    .Call(`_quadra_trustworthiness_exact`, din, dout, k)
-}
-
-continuity_exact <- function(din, dout, k) {
-    .Call(`_quadra_continuity_exact`, din, dout, k)
-}
-
 trustworthiness_exact_multi <- function(din, dout, k) {
     .Call(`_quadra_trustworthiness_exact_multi`, din, dout, k)
 }

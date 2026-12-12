@@ -121,37 +121,6 @@ double rnx_auc_from_max_rank_histogram(const std::vector<double> &histogram,
   return num / den;
 }
 
-double rank_penalty_score(const NumericMatrix &din, const NumericMatrix &dout,
-                          std::size_t k, bool continuity) {
-  const std::size_t n_obs = din.nrow();
-  double penalty = 0;
-
-  for (std::size_t i = 0; i < n_obs; ++i) {
-    if (i % 16 == 0) {
-      Rcpp::checkUserInterrupt();
-    }
-    const auto ranks_in = row_ranks_first_ties(din, i);
-    const auto ranks_out = row_ranks_first_ties(dout, i);
-
-    for (std::size_t j = 0; j < n_obs; ++j) {
-      if (j == i) {
-        continue;
-      }
-      const std::size_t neighborhood_rank =
-          continuity ? ranks_in[j] : ranks_out[j];
-      const std::size_t penalty_rank = continuity ? ranks_out[j] : ranks_in[j];
-      if (neighborhood_rank <= k && penalty_rank > k) {
-        penalty += static_cast<double>(penalty_rank - k);
-      }
-    }
-  }
-
-  const double normalization = static_cast<double>(n_obs) *
-                               static_cast<double>(k) *
-                               static_cast<double>((2 * n_obs) - (3 * k) - 1);
-  return 1.0 - ((2.0 * penalty) / normalization);
-}
-
 std::vector<std::size_t> validate_rank_penalty_ks(const IntegerVector &k,
                                                   std::size_t n_obs) {
   if (k.size() < 1) {
@@ -215,22 +184,6 @@ NumericVector rank_penalty_scores(const NumericMatrix &din,
   return scores;
 }
 
-double exact_rank_penalty_metric(const NumericMatrix &din,
-                                 const NumericMatrix &dout, int k,
-                                 bool continuity) {
-  const std::size_t n_obs = validate_exact_distance_matrices(din, dout);
-  if (k < 1) {
-    stop("k must be a positive integer");
-  }
-
-  const std::size_t rank_k = static_cast<std::size_t>(k);
-  if ((2 * rank_k) >= n_obs) {
-    stop("k must be less than half the number of observations");
-  }
-
-  return rank_penalty_score(din, dout, rank_k, continuity);
-}
-
 // [[Rcpp::export(rng = false)]]
 double rnx_auc_direct(const NumericMatrix &din, const NumericMatrix &dout) {
   const std::size_t n_obs = validate_exact_distance_matrices(din, dout);
@@ -280,18 +233,6 @@ NumericVector rnx_curve_direct(const NumericMatrix &din,
     curve[i] = full_curve[rank_ks[i]];
   }
   return curve;
-}
-
-// [[Rcpp::export(rng = false)]]
-double trustworthiness_exact(const NumericMatrix &din,
-                             const NumericMatrix &dout, int k) {
-  return exact_rank_penalty_metric(din, dout, k, false);
-}
-
-// [[Rcpp::export(rng = false)]]
-double continuity_exact(const NumericMatrix &din, const NumericMatrix &dout,
-                        int k) {
-  return exact_rank_penalty_metric(din, dout, k, true);
 }
 
 // [[Rcpp::export(rng = false)]]

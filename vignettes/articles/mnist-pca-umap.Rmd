@@ -1093,6 +1093,17 @@ higher PR AUC. Even in this group, the first neighbor has the right digit in t-S
 30 queries and in UMAP alone for 11. By fifteen neighbors, UMAP has a small lead in mean
 precision for these selected queries.
 
+If you already have a neighbor graph, use `label_precision()` to count matches.
+For example, the UMAP graph from the search check includes all 5,000 rows.
+Only the 1,000 audit images act as queries.
+
+```{r mnist-graph-precision, eval=FALSE}
+label_precision(umap_nn$nn_out, label, k = c(1, 5, 15), query_rows = audit)
+```
+
+The calculation below starts from coordinates and breaks ties by row position.
+A graph can order tied neighbors differently.
+
 <details>
 <summary>Count matching digits at each depth</summary>
 

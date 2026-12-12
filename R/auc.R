@@ -49,7 +49,7 @@
 #'   `NA_real_` for undefined queries, and the integer `n_defined`. When
 #'   supplied, `query_rows` identifies the returned queries. Means use the
 #'   selected queries. Labels without a defined query have mean `NA_real_`.
-#' @seealso [pr_auc()], [class_pair_auc()]
+#' @seealso [pr_auc()], [label_precision()], [class_pair_auc()]
 #' @export
 roc_auc <- function(
   dm = NULL,

@@ -59,6 +59,7 @@ reference:
   - title: Label retrieval and class geometry
     desc: Measure label retrieval, centroid consistency, and angular distortion.
     contents:
+      - label_precision
       - roc_auc
       - pr_auc
       - class_pair_auc

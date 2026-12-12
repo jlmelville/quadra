@@ -76,5 +76,5 @@ Grau, Grosse and Keilwagen (2015) describe the PRROC implementation.
 \doi{10.1093/bioinformatics/btv153}
 }
 \seealso{
-\code{\link[=pr_auc]{pr_auc()}}, \code{\link[=class_pair_auc]{class_pair_auc()}}
+\code{\link[=pr_auc]{pr_auc()}}, \code{\link[=label_precision]{label_precision()}}, \code{\link[=class_pair_auc]{class_pair_auc()}}
 }

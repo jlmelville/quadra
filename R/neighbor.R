@@ -133,13 +133,11 @@ nbr_pres_knn <- function(kin, kout, k = ncol(kin), n_threads = 0) {
 trustworthiness <- function(din, dout, k) {
   validate_distance_matrix_pair(din, dout)
   k <- validate_rank_penalty_k(k, nrow(din))
+  scores <- trustworthiness_exact_multi(din, dout, k)
   if (length(k) == 1L) {
-    return(trustworthiness_exact(din, dout, k))
+    return(scores[[1L]])
   }
-  stats::setNames(
-    trustworthiness_exact_multi(din, dout, k),
-    paste0("trustworthiness", k)
-  )
+  stats::setNames(scores, paste0("trustworthiness", k))
 }
 
 #' @rdname trustworthiness
@@ -147,10 +145,11 @@ trustworthiness <- function(din, dout, k) {
 continuity <- function(din, dout, k) {
   validate_distance_matrix_pair(din, dout)
   k <- validate_rank_penalty_k(k, nrow(din))
+  scores <- continuity_exact_multi(din, dout, k)
   if (length(k) == 1L) {
-    return(continuity_exact(din, dout, k))
+    return(scores[[1L]])
   }
-  stats::setNames(continuity_exact_multi(din, dout, k), paste0("continuity", k))
+  stats::setNames(scores, paste0("continuity", k))
 }
 
 #' RNX Curve
@@ -219,144 +218,6 @@ rnx_auc <- function(din, dout) {
   }
   rnx_auc_direct(din, dout)
 }
-
-# Co-ranking utilities.
-#
-# Co-ranking Matrix
-#
-# Calculates the co-ranking matrix for an embedding.
-#
-# The co-ranking matrix is the basic data structure used for calculating
-# various quality metrics, such as \code{qnx_crm} and \code{rnx_crm}.
-#
-# The co-ranking matrix is an (N - 1) x (N - 1) matrix where N is the number of
-# observations. The diagonal self-neighbor is excluded. The element (i, j) is the
-# number of times an ith-nearest neighbor of an observation in the input
-# distance matrix was the jth-nearest neighbor in the output space.
-#
-# The lower diagonal represents "intrusions". This is when observations
-# have a larger rank in the input space than in the output space,
-# i.e. non-neighbors are falsely marked as neighbors in the output space.
-#
-# The upper diagonal represents "extrusions". This occurs when observations
-# have a smaller rank in the input space than in the output space,
-# i.e. true neighbors are falsely marked as non-neighbors in the output space.
-#
-# @param din Input distance matrix.
-# @param dout Output distance matrix.
-# @return Co-ranking matrix.
-# @references
-# Lee, J. A., & Verleysen, M. (2009).
-# Quality assessment of dimensionality reduction: Rank-based criteria.
-# \emph{Neurocomputing}, \emph{72(7)}, 1431-1443.
-coranking_matrix <- function(din, dout) {
-  validate_distance_matrix_pair(din, dout)
-  n <- nrow(din)
-  crm <- matrix(0, nrow = n - 1L, ncol = n - 1L)
-  for (i in seq_len(nrow(din))) {
-    rin <- rank(din[i, -i], ties.method = "first")
-    rout <- rank(dout[i, -i], ties.method = "first")
-    for (j in seq_along(rin)) {
-      crm[rin[j], rout[j]] <- crm[rin[j], rout[j]] + 1
-    }
-  }
-  crm
-}
-
-# Area Under the RNX Curve
-#
-# The RNX curve is formed by calculating the \code{rnx_crm} metric for
-# different sizes of neighborhood. Each value of RNX is scaled according to
-# the natural log of the neighborhood size, to give a higher weight to smaller
-# neighborhoods. An AUC of 1 indicates perfect neighborhood preservation, an
-# AUC of 0 is due to random results.
-#
-# @param crm Co-ranking matrix.
-# @return Area under the curve.
-# @references
-# Lee, J. A., Peluffo-Ordo'nez, D. H., & Verleysen, M. (2015).
-# Multi-scale similarities in stochastic neighbour embedding: Reducing
-# dimensionality while preserving both local and global structure.
-# \emph{Neurocomputing}, \emph{169}, 246-261.
-rnx_auc_crm <- function(crm) {
-  n_ranks <- nrow(crm)
-  if (n_ranks < 2L) {
-    return(NA_real_)
-  }
-  k <- seq_len(n_ranks - 1L)
-  top_left <- diag(cumulative_top_left_sums(crm))[k]
-  qnx <- top_left / (k * (n_ranks + 1L))
-  rnx <- ((qnx * n_ranks) - k) / (n_ranks - k)
-  sum(rnx / k) / sum(1 / k)
-}
-
-cumulative_top_left_sums <- function(crm) {
-  sums <- crm + 0
-  nr <- nrow(sums)
-  nc <- ncol(sums)
-
-  if (nc > 1L) {
-    for (j in 2:nc) {
-      sums[, j] <- sums[, j] + sums[, j - 1L]
-    }
-  }
-  if (nr > 1L) {
-    for (i in 2:nr) {
-      sums[i, ] <- sums[i, ] + sums[i - 1L, ]
-    }
-  }
-  sums
-}
-
-# Rescaled Agreement Between K-ary Neighborhoods (RNX)
-#
-# RNX is a scaled version of QNX which measures the agreement between two
-# embeddings in terms of the shared number of k-nearest neighbors for each
-# observation. RNX gives a value of 1 if the neighbors are all preserved
-# perfectly and a value of 0 for a random embedding.
-#
-# @param crm Co-ranking matrix. Create from a pair of distance matrices with
-# \code{coranking_matrix}.
-# @param k Neighborhood size.
-# @return RNX for \code{k}.
-# @references
-# Lee, J. A., Renard, E., Bernard, G., Dupont, P., & Verleysen, M. (2013).
-# Type 1 and 2 mixtures of Kullback-Leibler divergences as cost functions in
-# dimensionality reduction based on similarity preservation.
-# \emph{Neurocomputing}, \emph{112}, 92-108.
-rnx_crm <- function(crm, k) {
-  n_ranks <- nrow(crm)
-  ((qnx_crm(crm, k) * n_ranks) - k) / (n_ranks - k)
-}
-
-# Average Normalized Agreement Between K-ary Neighborhoods (QNX)
-#
-# QNX measures the degree to which an embedding preserves the local
-# neighborhood around each observation. For a value of K, the K closest
-# neighbors of each observation are retrieved in the input and output space.
-# For each observation, the number of shared neighbors can vary between 0
-# and K. QNX is simply the average value of the number of shared neighbors,
-# normalized by K, so that if the neighborhoods are perfectly preserved, QNX
-# is 1, and if there is no neighborhood preservation, QNX is 0.
-#
-# For a random embedding, the expected value of QNX is approximately
-# K / (N - 1) where N is the number of observations. Using RNX
-# (\code{rnx_crm}) removes this dependency on K and the number of
-# observations.
-#
-# @param crm Co-ranking matrix. Create from a pair of distance matrices with
-# \code{coranking_matrix}.
-# @param k Neighborhood size.
-# @return QNX for \code{k}.
-# @references
-# Lee, J. A., & Verleysen, M. (2009).
-# Quality assessment of dimensionality reduction: Rank-based criteria.
-# \emph{Neurocomputing}, \emph{72(7)}, 1431-1443.
-qnx_crm <- function(crm, k) {
-  n_obs <- nrow(crm) + 1L
-  sum(crm[1:k, 1:k]) / (k * n_obs)
-}
-
 
 # Indexes of the k-largest numbers.
 #
@@ -481,18 +342,6 @@ validate_rnx_k <- function(k, n_obs) {
   k
 }
 
-
-distance2_matrix <- function(X) {
-  X <- as.matrix(X)
-  D2 <- rowSums(X * X)
-  D2 <- D2 + sweep(-2 * X %*% t(X), 2, -t(D2))
-  D2[D2 < 0] <- 0
-  D2
-}
-
-distance_matrix <- function(X) {
-  sqrt(distance2_matrix(X))
-}
 
 #' Pointwise Trustworthiness and Continuity
 #'

@@ -112,8 +112,14 @@ test_that("exact-rank native boundaries protect matrix indexing", {
     rnx_curve_direct(square, square, 2L),
     "less than the number of non-self observations"
   )
-  expect_error(trustworthiness_exact(square, nonsquare, 1L), "same dimensions")
-  expect_error(continuity_exact(nonsquare, nonsquare, 1L), "square distance")
+  expect_error(
+    trustworthiness_exact_multi(square, nonsquare, 1L),
+    "same dimensions"
+  )
+  expect_error(
+    continuity_exact_multi(nonsquare, nonsquare, 1L),
+    "square distance"
+  )
   expect_error(
     trustworthiness_exact_multi(square, square, integer()),
     "nonempty"

@@ -74,30 +74,6 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
-// trustworthiness_exact
-double trustworthiness_exact(const NumericMatrix& din, const NumericMatrix& dout, int k);
-RcppExport SEXP _quadra_trustworthiness_exact(SEXP dinSEXP, SEXP doutSEXP, SEXP kSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type din(dinSEXP);
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type dout(doutSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(trustworthiness_exact(din, dout, k));
-    return rcpp_result_gen;
-END_RCPP
-}
-// continuity_exact
-double continuity_exact(const NumericMatrix& din, const NumericMatrix& dout, int k);
-RcppExport SEXP _quadra_continuity_exact(SEXP dinSEXP, SEXP doutSEXP, SEXP kSEXP) {
-BEGIN_RCPP
-    Rcpp::RObject rcpp_result_gen;
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type din(dinSEXP);
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type dout(doutSEXP);
-    Rcpp::traits::input_parameter< int >::type k(kSEXP);
-    rcpp_result_gen = Rcpp::wrap(continuity_exact(din, dout, k));
-    return rcpp_result_gen;
-END_RCPP
-}
 // trustworthiness_exact_multi
 NumericVector trustworthiness_exact_multi(const NumericMatrix& din, const NumericMatrix& dout, const IntegerVector& k);
 RcppExport SEXP _quadra_trustworthiness_exact_multi(SEXP dinSEXP, SEXP doutSEXP, SEXP kSEXP) {
@@ -227,8 +203,6 @@ static const R_CallMethodDef CallEntries[] = {
     {"_quadra_random_distances", (DL_FUNC) &_quadra_random_distances, 8},
     {"_quadra_rnx_auc_direct", (DL_FUNC) &_quadra_rnx_auc_direct, 2},
     {"_quadra_rnx_curve_direct", (DL_FUNC) &_quadra_rnx_curve_direct, 3},
-    {"_quadra_trustworthiness_exact", (DL_FUNC) &_quadra_trustworthiness_exact, 3},
-    {"_quadra_continuity_exact", (DL_FUNC) &_quadra_continuity_exact, 3},
     {"_quadra_trustworthiness_exact_multi", (DL_FUNC) &_quadra_trustworthiness_exact_multi, 3},
     {"_quadra_continuity_exact_multi", (DL_FUNC) &_quadra_continuity_exact_multi, 3},
     {"_quadra_pointwise_rank_preservation_exact", (DL_FUNC) &_quadra_pointwise_rank_preservation_exact, 3},
