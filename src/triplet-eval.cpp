@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -44,6 +45,12 @@ struct TripletCounts {
 struct AnchorTripletCounts {
   TripletCounts defined;
   std::size_t sampled{0};
+
+  void record(int outcome) {
+    ++sampled;
+    defined.comparisons += outcome != NA_LOGICAL;
+    defined.agreements += outcome == TRUE;
+  }
 };
 
 struct TripletDetails {
@@ -131,36 +138,25 @@ TripletCounts random_triplet_sample_inner(
     std::size_t begin, std::size_t end, std::size_t n_triplets_per_observation,
     int n_obs, tdoann::RandomIntGenerator<uint64_t> &int_sampler,
     const DistanceSpace &input, const DistanceSpace &output,
-    TripletDetails *details, std::vector<AnchorTripletCounts> &anchor_counts,
-    bool check_interrupt) {
+    TripletDetails *details, std::vector<AnchorTripletCounts> &anchor_counts) {
 
   TripletCounts counts;
-  for (std::size_t i = begin; i < end; i++) {
-    TripletCounts &row_counts =
-        anchor_counts.empty() ? counts : anchor_counts[i].defined;
-    for (std::size_t j = 0; j < n_triplets_per_observation; j++) {
-      if (check_interrupt &&
-          (i * n_triplets_per_observation + j) % 16384 == 0) {
-        Rcpp::checkUserInterrupt();
-      }
-      const auto idxs = int_sampler.sample(n_obs - 1, 2);
-      const std::size_t p1 = avoid_anchor_index(idxs[0], i);
-      const std::size_t p2 = avoid_anchor_index(idxs[1], i);
-
-      const int outcome =
-          update_triplet_counts(row_counts, i, p1, p2, input, output);
-      if (details != nullptr) {
-        const std::size_t row = i * n_triplets_per_observation + j;
-        details->anchor[row] = static_cast<int>(i + 1);
-        details->endpoint1[row] = static_cast<int>(p1 + 1);
-        details->endpoint2[row] = static_cast<int>(p2 + 1);
-        details->agreement[row] = outcome;
-      }
+  // A batch can end partway through an anchor's draws.
+  for (std::size_t row = begin; row < end; ++row) {
+    const auto anchor = row / n_triplets_per_observation;
+    const auto idxs = int_sampler.sample(n_obs - 1, 2);
+    const std::size_t p1 = avoid_anchor_index(idxs[0], anchor);
+    const std::size_t p2 = avoid_anchor_index(idxs[1], anchor);
+    const int outcome =
+        update_triplet_counts(counts, anchor, p1, p2, input, output);
+    if (details != nullptr) {
+      details->anchor[row] = static_cast<int>(anchor + 1);
+      details->endpoint1[row] = static_cast<int>(p1 + 1);
+      details->endpoint2[row] = static_cast<int>(p2 + 1);
+      details->agreement[row] = outcome;
     }
     if (!anchor_counts.empty()) {
-      anchor_counts[i].sampled = n_triplets_per_observation;
-      counts.agreements += row_counts.agreements;
-      counts.comparisons += row_counts.comparisons;
+      anchor_counts[anchor].record(outcome);
     }
   }
   return counts;
@@ -176,18 +172,37 @@ double random_triplet_sample(std::size_t n_triplets_per_observation, int n_obs,
       sampler_provider;
   sampler_provider.initialize();
 
-  std::vector<TripletCounts> counts(n_parallel_chunks(0, n_obs, n_threads));
+  // Keep each original anchor range and its random stream across batches.
+  const auto ranges = pforr::split_input_range(
+      {0, static_cast<std::size_t>(n_obs)}, n_threads, 1);
+  std::vector<TripletCounts> counts(ranges.size());
+  std::vector<std::unique_ptr<tdoann::RandomIntGenerator<uint64_t>>> samplers;
+  samplers.reserve(ranges.size());
+  for (std::size_t id = 0; id < ranges.size(); ++id) {
+    samplers.push_back(sampler_provider.get_parallel_instance(id));
+  }
 
-  auto worker = [&](std::size_t begin, std::size_t end, std::size_t chunk_id) {
-    auto thread_sampler = sampler_provider.get_parallel_instance(chunk_id);
-    const auto chunk_counts = random_triplet_sample_inner(
-        begin, end, n_triplets_per_observation, n_obs, *thread_sampler, input,
-        output, details, anchor_counts, n_threads <= 1);
-    counts[chunk_id].agreements += chunk_counts.agreements;
-    counts[chunk_id].comparisons += chunk_counts.comparisons;
-  };
-
-  pforr::parallel_for_indexed(0, n_obs, worker, n_threads);
+  // Larger parallel batches amortize thread startup. The last range can be
+  // shorter than the others. Only the main thread may check R interrupts.
+  const std::size_t batch_size = n_threads <= 1 ? 16384 : 131072;
+  const auto max_draws = ranges.front().second * n_triplets_per_observation;
+  for (std::size_t offset = 0; offset < max_draws; offset += batch_size) {
+    auto worker = [&](std::size_t begin, std::size_t end) {
+      for (auto id = begin; id < end; ++id) {
+        const auto first =
+            ranges[id].first * n_triplets_per_observation + offset;
+        const auto last = std::min(
+            first + batch_size, ranges[id].second * n_triplets_per_observation);
+        const auto batch = random_triplet_sample_inner(
+            first, last, n_triplets_per_observation, n_obs, *samplers[id],
+            input, output, details, anchor_counts);
+        counts[id].agreements += batch.agreements;
+        counts[id].comparisons += batch.comparisons;
+      }
+    };
+    pforr::parallel_for(ranges.size(), worker, n_threads);
+    Rcpp::checkUserInterrupt();
+  }
   return summarize_triplet_counts(counts);
 }
 
@@ -338,10 +353,7 @@ SEXP triplet_plan_sample(const IntegerMatrix &triplets,
   std::vector<AnchorTripletCounts> anchor_counts(ret_anchors ? n_obs : 0);
   if (ret_anchors) {
     for (std::size_t i = 0; i < triplet_count; ++i) {
-      auto &row = anchor_counts[anchor[i]];
-      ++row.sampled;
-      row.defined.comparisons += details.agreement[i] != NA_LOGICAL;
-      row.defined.agreements += details.agreement[i] == TRUE;
+      anchor_counts[anchor[i]].record(details.agreement[i]);
     }
   }
 

@@ -554,6 +554,35 @@ test_that("implicit anchor summaries preserve the sample and RNG state", {
   }
 })
 
+test_that("parallel triplet sampling continues each stream across batches", {
+  # With two threads, the first five anchors use the serial random stream.
+  # The batch boundary falls inside anchor five. The other four anchors
+  # finish in one batch.
+  x <- cbind(1:9)
+  y <- cbind((1:9) %% 4)
+  draws <- 30000L
+  sample_details <- function(threads) {
+    set.seed(451)
+    random_triplet_accuracy(
+      x,
+      y,
+      n_triplets = draws,
+      n_threads = threads,
+      ret_extra = TRUE,
+      by_anchor = TRUE
+    )
+  }
+  serial <- sample_details(0)
+  seed_after <- .Random.seed
+  parallel <- sample_details(2)
+  expect_identical(.Random.seed, seed_after)
+  first <- seq_len(5L * draws)
+  expect_identical(parallel$triplets[first, ], serial$triplets[first, ])
+  expect_identical(parallel$by_anchor[1:5, ], serial$by_anchor[1:5, ])
+  expect_identical(parallel$by_anchor$n_sampled, rep(draws, nrow(x)))
+  expect_identical(parallel$accuracy, triplet_accuracy(parallel$agreement))
+})
+
 test_that("legacy triplet matrices give the same anchor summaries as explicit plans", {
   xin <- cbind(c(0, 1, 2, 4, 10))
   xout <- xin[5:1, , drop = FALSE]
