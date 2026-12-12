@@ -7,10 +7,11 @@
 #' @inheritParams class_angular_distortion_index
 #' @param k Number of other Euclidean neighbors. The default is the integer
 #'   part of the square root of the number of rows. Distance ties follow
-#'   row order.
+#'   row order. Use at least two neighbors. With `k = 1`, a point and its
+#'   sole neighbor cannot share a neighbor, so no walk can expand.
 #' @param n_iter Number of independently grown groups per direction.
 #'   Use `set.seed()` to reproduce a draw.
-#' @param ret_extra If true, also return scores for the reliability map.
+#' @param ret_extra If true, also return pointwise scores and sampling counts.
 #' @details The walk follows links with probability given by normalized shared
 #'   neighbor similarity, using rank weights from k + 1 down to 2. A walk
 #'   accepts about 0.3 times the number of observations in links, or stops
@@ -32,11 +33,19 @@
 #' Reducing `n_iter` saves repeated clustering work. The dense graphs still
 #' cover every supplied observation.
 #' @return A named vector of `steadiness` and `cohesiveness`. With
-#'   `ret_extra = TRUE`, returns `scores` and a row-aligned data frame
-#'   `pointwise` with both map values. Each map accumulates weighted losses
+#'   `ret_extra = TRUE`, returns `scores` and two data frames with a row per
+#'   observation and a column per direction.
+#'
+#'   `coverage` counts the sampled groups that included each point, even
+#'   when the group incurred no loss. Zero means the walks missed that
+#'   point. A column of `NA` means no sampling was necessary because no
+#'   pair showed distortion in that direction.
+#'
+#'   `pointwise` gives the reliability maps. Each map accumulates weighted losses
 #'   by partner, averages repeated events with that partner, then rescales
 #'   across observations. Map values depend on the sampled groups. A point
-#'   with no recorded loss receives one. Map means do not recover the
+#'   with no recorded loss receives one, including points the walks missed.
+#'   Check `coverage` before interpreting a score of one. Map means do not recover the
 #'   global scores. The other direction's global loss can amplify a map
 #'   value's distance from one, so map values can fall below zero.
 #' @references Jeon et al. (2022). Measuring and Explaining the Inter-Cluster
@@ -102,6 +111,10 @@ steadiness_cohesiveness <- function(
     pointwise = data.frame(
       steadiness = 1 - steady$loss * max(1, 2 * (1 - cohesive$score)),
       cohesiveness = 1 - cohesive$loss * max(1, 2 * (1 - steady$score))
+    ),
+    coverage = data.frame(
+      steadiness = steady$coverage,
+      cohesiveness = cohesive$coverage
     )
   )
 }
@@ -189,8 +202,13 @@ snc_direction <- function(from, to, scale, n_iter, record) {
     stop("No walk can expand. Increase k.", call. = FALSE)
   }
   if (scale <= 0) {
-    return(list(score = 1, loss = loss))
+    return(list(
+      score = 1,
+      loss = loss,
+      coverage = if (record) rep(NA_integer_, n)
+    ))
   }
+  coverage <- if (record) integer(n)
   if (record) {
     partner_loss <- matrix(0, n, n)
     visits <- matrix(0L, n, n)
@@ -198,6 +216,9 @@ snc_direction <- function(from, to, scale, n_iter, record) {
   total <- weight <- 0
   for (iteration in seq_len(n_iter)) {
     ids <- snc_walk(from, seeds, max(1L, floor(0.3 * n)))
+    if (record) {
+      coverage[ids] <- coverage[ids] + 1L
+    }
     opposite <- to$similarity[ids, ids, drop = FALSE]
     groups <- snc_partition(opposite)
     sizes <- tabulate(groups)
@@ -224,5 +245,9 @@ snc_direction <- function(from, to, scale, n_iter, record) {
     loss <- rowSums(partner_loss / pmax(visits, 1L))
     if (max(loss) > 0) loss <- loss / max(loss)
   }
-  list(score = if (weight > 0) 1 - total / weight else 1, loss = loss)
+  list(
+    score = if (weight > 0) 1 - total / weight else 1,
+    loss = loss,
+    coverage = coverage
+  )
 }

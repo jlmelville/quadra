@@ -15,20 +15,29 @@ order. Nonnumeric data-frame columns are ignored in both inputs.}
 
 \item{k}{Number of other Euclidean neighbors. The default is the integer
 part of the square root of the number of rows. Distance ties follow
-row order.}
+row order. Use at least two neighbors. With \code{k = 1}, a point and its
+sole neighbor cannot share a neighbor, so no walk can expand.}
 
 \item{n_iter}{Number of independently grown groups per direction.
 Use \code{set.seed()} to reproduce a draw.}
 
-\item{ret_extra}{If true, also return scores for the reliability map.}
+\item{ret_extra}{If true, also return pointwise scores and sampling counts.}
 }
 \value{
 A named vector of \code{steadiness} and \code{cohesiveness}. With
-\code{ret_extra = TRUE}, returns \code{scores} and a row-aligned data frame
-\code{pointwise} with both map values. Each map accumulates weighted losses
+\code{ret_extra = TRUE}, returns \code{scores} and two data frames with a row per
+observation and a column per direction.
+
+\code{coverage} counts the sampled groups that included each point, even
+when the group incurred no loss. Zero means the walks missed that
+point. A column of \code{NA} means no sampling was necessary because no
+pair showed distortion in that direction.
+
+\code{pointwise} gives the reliability maps. Each map accumulates weighted losses
 by partner, averages repeated events with that partner, then rescales
 across observations. Map values depend on the sampled groups. A point
-with no recorded loss receives one. Map means do not recover the
+with no recorded loss receives one, including points the walks missed.
+Check \code{coverage} before interpreting a score of one. Map means do not recover the
 global scores. The other direction's global loss can amplify a map
 value's distance from one, so map values can fall below zero.
 }

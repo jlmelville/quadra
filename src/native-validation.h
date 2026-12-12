@@ -11,6 +11,14 @@ namespace quadra {
 
 // Public argument contracts belong in R. These guards protect independently
 // callable registered routines before narrowing, allocation, or thread setup.
+inline int checked_neighbor_index(double value, int n_obs) {
+  if (!std::isfinite(value) || value < 1 || value > n_obs ||
+      value != std::floor(value)) {
+    Rcpp::stop("neighbor indices must be integers between 1 and the row count");
+  }
+  return static_cast<int>(value);
+}
+
 inline std::size_t checked_thread_count(double n_threads) {
   if (!std::isfinite(n_threads) || n_threads < 0 ||
       n_threads != std::floor(n_threads)) {

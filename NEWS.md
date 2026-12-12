@@ -14,6 +14,13 @@
 * `gap_index()` now centers and uniformly rescales the embedding before
   triangulation. If the triangulation omits any points, the function
   stops instead of scoring the remaining triangles.
+* `steadiness_cohesiveness(..., ret_extra = TRUE)` now reports how many
+  sampled groups included each point in each direction. Check `coverage`
+  to distinguish unvisited points from points with no observed loss.
+* Reusing a graph without self-neighbors takes less time. Quadra still
+  checks the entire index matrix and, for radius correlations, all distances.
+* Long serial calls to `random_triplet_accuracy()` now respond to interrupts
+  while drawing triplets.
 
 # quadra 0.3.0
 

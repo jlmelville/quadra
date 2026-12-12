@@ -3,7 +3,9 @@
 
 #include <Rcpp.h>
 
-// Indices have been validated and self-neighbors removed by resolve_nn_graph.
+#include "native-validation.h"
+
+// R removes self-neighbors and checks for duplicates.
 // [[Rcpp::export(rng = false)]]
 Rcpp::IntegerVector mutual_neighbor_counts_cpp(const Rcpp::NumericMatrix &idx,
                                                int k) {
@@ -22,7 +24,7 @@ Rcpp::IntegerVector mutual_neighbor_counts_cpp(const Rcpp::NumericMatrix &idx,
     }
     for (int neighbor = 0; neighbor < k; ++neighbor) {
       neighbors[static_cast<std::size_t>(i) * width + neighbor] =
-          static_cast<int>(idx(i, neighbor)) - 1;
+          quadra::checked_neighbor_index(idx(i, neighbor), idx.nrow()) - 1;
     }
   }
 

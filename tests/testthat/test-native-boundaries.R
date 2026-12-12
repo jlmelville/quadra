@@ -1,7 +1,16 @@
 # Direct calls to generated internal wrappers are intentional here. These tests
-# cover only cheap structural guards before narrowing, allocation, indexing, or
-# thread setup. Element validity and public semantics are tested through
-# exported R functions instead.
+# cover cheap guards before narrowing, allocation, indexing, or thread setup.
+# Public semantics are tested through exported R functions.
+
+test_that("copied neighbor indices are safe to use as offsets", {
+  idx <- matrix(c(2, 1), ncol = 1)
+  for (value in c(NA_real_, NaN, Inf, 0, 1.5, 3)) {
+    bad <- idx
+    bad[1, 1] <- value
+    expect_error(neighbor_overlap_counts(idx, bad, 1L), "neighbor indices")
+    expect_error(mutual_neighbor_counts_cpp(bad, 1L), "neighbor indices")
+  }
+})
 
 test_that("neighbor-overlap native boundary protects unchecked access", {
   idx <- matrix(c(2, 1), ncol = 1)

@@ -822,12 +822,14 @@ check_nn_graph_dist_values <- function(dist, name) {
   if (any(dist < 0)) {
     stop(name, " dist must contain non-negative distances", call. = FALSE)
   }
-  if (ncol(dist) > 1L && any(t(apply(dist, 1L, diff)) < 0)) {
-    stop(
-      name,
-      " dist must be non-decreasing within each row",
-      call. = FALSE
-    )
+  for (j in seq_len(ncol(dist))[-1L]) {
+    if (any(dist[, j] < dist[, j - 1L])) {
+      stop(
+        name,
+        " dist must be non-decreasing within each row",
+        call. = FALSE
+      )
+    }
   }
   invisible(dist)
 }
@@ -844,7 +846,7 @@ check_k_for_n_obs <- function(k, n_obs) {
 
 has_self_neighbors <- function(graph) {
   idx <- graph$idx
-  any(idx == row(idx))
+  any(idx == seq_len(nrow(idx)))
 }
 
 prepare_supplied_nn_graph <- function(
@@ -866,7 +868,8 @@ prepare_supplied_nn_graph <- function(
   if (require_dist) {
     check_nn_graph_dist_values(graph$dist, name)
   }
-  if (has_self_neighbors(graph) && warn_self) {
+  self <- has_self_neighbors(graph)
+  if (self && warn_self) {
     warning(
       name,
       " contains self-neighbors; stripping row self-indices. ",
@@ -877,6 +880,27 @@ prepare_supplied_nn_graph <- function(
 
   idx <- graph$idx
   dist <- graph$dist
+  # Each row contains at most one self-index after duplicate validation.
+  if (ncol(idx) - self < k) {
+    stop(
+      name,
+      " does not contain at least ",
+      k,
+      " non-self neighbors in every row",
+      call. = FALSE
+    )
+  }
+  if (!self) {
+    if (ncol(idx) > k) {
+      idx <- idx[, seq_len(k), drop = FALSE]
+      if (!is.null(dist)) dist <- dist[, seq_len(k), drop = FALSE]
+    }
+    graph$idx <- unname(idx)
+    if (!is.null(dist)) {
+      graph$dist <- unname(dist)
+    }
+    return(graph)
+  }
   n <- nrow(idx)
   idx_out <- matrix(idx[NA_integer_], nrow = n, ncol = k)
   dist_out <- if (!is.null(dist)) {
@@ -885,15 +909,6 @@ prepare_supplied_nn_graph <- function(
 
   for (i in seq_len(n)) {
     non_self <- which(idx[i, ] != i)
-    if (length(non_self) < k) {
-      stop(
-        name,
-        " does not contain at least ",
-        k,
-        " non-self neighbors in every row",
-        call. = FALSE
-      )
-    }
     keep <- non_self[seq_len(k)]
     idx_out[i, ] <- idx[i, keep]
     if (!is.null(dist)) {

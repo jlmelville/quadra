@@ -131,13 +131,18 @@ TripletCounts random_triplet_sample_inner(
     std::size_t begin, std::size_t end, std::size_t n_triplets_per_observation,
     int n_obs, tdoann::RandomIntGenerator<uint64_t> &int_sampler,
     const DistanceSpace &input, const DistanceSpace &output,
-    TripletDetails *details, std::vector<AnchorTripletCounts> &anchor_counts) {
+    TripletDetails *details, std::vector<AnchorTripletCounts> &anchor_counts,
+    bool check_interrupt) {
 
   TripletCounts counts;
   for (std::size_t i = begin; i < end; i++) {
     TripletCounts &row_counts =
         anchor_counts.empty() ? counts : anchor_counts[i].defined;
     for (std::size_t j = 0; j < n_triplets_per_observation; j++) {
+      if (check_interrupt &&
+          (i * n_triplets_per_observation + j) % 16384 == 0) {
+        Rcpp::checkUserInterrupt();
+      }
       const auto idxs = int_sampler.sample(n_obs - 1, 2);
       const std::size_t p1 = avoid_anchor_index(idxs[0], i);
       const std::size_t p2 = avoid_anchor_index(idxs[1], i);
@@ -177,7 +182,7 @@ double random_triplet_sample(std::size_t n_triplets_per_observation, int n_obs,
     auto thread_sampler = sampler_provider.get_parallel_instance(chunk_id);
     const auto chunk_counts = random_triplet_sample_inner(
         begin, end, n_triplets_per_observation, n_obs, *thread_sampler, input,
-        output, details, anchor_counts);
+        output, details, anchor_counts, n_threads <= 1);
     counts[chunk_id].agreements += chunk_counts.agreements;
     counts[chunk_id].comparisons += chunk_counts.comparisons;
   };

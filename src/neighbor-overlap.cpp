@@ -44,7 +44,8 @@ std::vector<std::size_t> copy_neighbor_indices(const NumericMatrix &idx,
   for (std::size_t col = 0; col < n_cols; ++col) {
     for (std::size_t row = 0; row < n_obs; ++row) {
       copied[quadra::detail::matrix_offset(row, col, n_obs)] =
-          static_cast<std::size_t>(idx(row, col));
+          static_cast<std::size_t>(
+              quadra::checked_neighbor_index(idx(row, col), idx.nrow()));
     }
   }
   return copied;

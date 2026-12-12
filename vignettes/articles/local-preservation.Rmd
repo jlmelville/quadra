@@ -473,16 +473,30 @@ place <- function(centers) {
 separate <- place(list(c(-4, 0), c(4, 0), c(0, 7)))
 merged <- place(list(c(-0.1, 0), c(0.1, 0), c(0, 7)))
 set.seed(451)
-merge_scores <- steadiness_cohesiveness(separate, merged)
+merge <- steadiness_cohesiveness(separate, merged, ret_extra = TRUE)
 set.seed(451)
 split_scores <- steadiness_cohesiveness(merged, separate)
-round(rbind(merge = merge_scores, split = split_scores), 3)
+round(rbind(merge = merge$scores, split = split_scores), 3)
 ```
 
 Steadiness falls further for the merge. Cohesiveness falls further for the split. Each score
-summarizes losses between subgroups across random walks. For a map, request `ret_extra = TRUE`
-and inspect the two directions for the same rows.
+summarizes losses between subgroups across random walks. Use at least two neighbors for these
+walks. At `k = 1`, a point and its only neighbor cannot share a neighbor.
+
+Before coloring a map, check how often the walks reached each point. A point the walks missed
+gets the same value of one as a point that never incurred a loss. Here I leave the unvisited
+points out of the summary.
+
+```{r merge-coverage, eval=requireNamespace("dbscan", quietly = TRUE) && requireNamespace("Matrix", quietly = TRUE)}
+count <- merge$coverage$steadiness
+table(visited = count > 0, useNA = "ifany")
+summary(merge$pointwise$steadiness[which(count > 0)])
+```
+
+Check each direction separately. A column of `NA` means Quadra skipped the walks because
+no pair showed distortion in that direction. See the
 [MNIST group comparison](mnist-pca-umap.html#check-groups-without-digit-labels)
+for an example with real data.
 
 ## Using Existing Neighbor Graphs
 

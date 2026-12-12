@@ -1065,3 +1065,26 @@ test_that("explicit initial graphs keep their search width", {
     expect_equal(res$nn_in$idx, res$nn_out$idx)
   }
 })
+
+test_that("self-free graphs keep metadata and validate beyond the scored prefix", {
+  idx <- rbind(c(2L, 3L), c(3L, 1L), c(1L, 2L))
+  graph <- list(
+    idx = idx,
+    dist = matrix(rep(1:2, each = 3), 3),
+    metric = "euclidean"
+  )
+  colnames(graph$idx) <- colnames(graph$dist) <- c("first", "second")
+  for (k in 1:2) {
+    res <- prepare_supplied_nn_graph(graph, k, require_dist = TRUE)
+    expect_identical(res$idx, idx[, seq_len(k), drop = FALSE])
+    expect_identical(res$dist, unname(graph$dist[, seq_len(k), drop = FALSE]))
+    expect_identical(res$metric, graph$metric)
+  }
+  graph$dist[2, 2] <- 0
+  expect_error(
+    prepare_supplied_nn_graph(graph, 1, require_dist = TRUE),
+    "non-decreasing"
+  )
+  graph$idx[2, 2] <- 3
+  expect_error(prepare_supplied_nn_graph(graph, 1), "duplicate")
+})
