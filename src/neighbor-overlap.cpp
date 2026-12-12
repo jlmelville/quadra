@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <vector>
 
@@ -8,6 +9,57 @@
 #include "neighbor-overlap-core.h"
 
 using namespace Rcpp;
+
+namespace {
+
+// Scan the full graph before any caller removes self or selects a prefix.
+// Each entry records the last row in which that neighbor appeared.
+template <int RTYPE> List scan_neighbor_rows(const Matrix<RTYPE> &idx) {
+  const int n = idx.nrow();
+  const int width = idx.ncol();
+  std::vector<int> last_seen(n, -1);
+  bool non_integer = false;
+  bool out_of_range = false;
+  bool duplicate = false;
+  bool self = false;
+  for (int i = 0; i < n; ++i) {
+    if (i % 1024 == 0) {
+      checkUserInterrupt();
+    }
+    for (int j = 0; j < width; ++j) {
+      const auto value = idx(i, j);
+      if (!traits::is_finite<RTYPE>(value) || value != std::floor(value)) {
+        non_integer = true;
+        continue;
+      }
+      if (value < 1 || value > n) {
+        out_of_range = true;
+        continue;
+      }
+      const int neighbor = static_cast<int>(value) - 1;
+      self |= neighbor == i;
+      duplicate |= last_seen[neighbor] == i;
+      last_seen[neighbor] = i;
+    }
+  }
+  // Let R report errors in the same order regardless of their row positions.
+  return List::create(_["non_integer"] = non_integer,
+                      _["out_of_range"] = out_of_range,
+                      _["duplicate"] = duplicate, _["self"] = self);
+}
+
+} // namespace
+
+// [[Rcpp::export(rng = false)]]
+List scan_neighbor_indices(SEXP idx) {
+  if (!Rf_isMatrix(idx) || (TYPEOF(idx) != INTSXP && TYPEOF(idx) != REALSXP)) {
+    stop("idx must be an integer or double matrix");
+  }
+  if (TYPEOF(idx) == INTSXP) {
+    return scan_neighbor_rows(IntegerMatrix(idx));
+  }
+  return scan_neighbor_rows(NumericMatrix(idx));
+}
 
 std::vector<quadra::detail::KQuery> prepare_k_queries(const IntegerVector &k,
                                                       std::size_t max_cols) {

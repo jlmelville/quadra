@@ -807,26 +807,25 @@ validate_nn_graph <- function(graph, name = "graph") {
   if (!is.numeric(idx)) {
     stop(name, " idx must be a numeric matrix", call. = FALSE)
   }
-  if (anyNA(idx) || any(!is.finite(idx)) || any(idx != floor(idx))) {
+  check <- scan_neighbor_indices(idx)
+  if (check$non_integer) {
     stop(name, " idx must contain finite integer indices", call. = FALSE)
   }
-  if (any(idx < 1L) || any(idx > nrow(idx))) {
+  if (check$out_of_range) {
     stop(
       name,
       " idx values must be between 1 and the number of graph rows",
       call. = FALSE
     )
   }
-  for (i in seq_len(nrow(idx))) {
-    if (anyDuplicated(idx[i, ])) {
-      stop(
-        name,
-        " idx must not contain duplicate indices within a row",
-        call. = FALSE
-      )
-    }
+  if (check$duplicate) {
+    stop(
+      name,
+      " idx must not contain duplicate indices within a row",
+      call. = FALSE
+    )
   }
-  invisible(graph)
+  check$self
 }
 
 check_nn_graph_dist_values <- function(dist, name) {
@@ -861,11 +860,6 @@ check_k_for_n_obs <- function(k, n_obs) {
   invisible(k)
 }
 
-has_self_neighbors <- function(graph) {
-  idx <- graph$idx
-  any(idx == seq_len(nrow(idx)))
-}
-
 prepare_supplied_nn_graph <- function(
   graph,
   k,
@@ -873,7 +867,7 @@ prepare_supplied_nn_graph <- function(
   require_dist = FALSE,
   warn_self = TRUE
 ) {
-  validate_nn_graph(graph, name)
+  self <- validate_nn_graph(graph, name)
   check_k_for_n_obs(k, nrow(graph$idx))
   if (require_dist && is.null(graph$dist)) {
     stop(
@@ -885,7 +879,6 @@ prepare_supplied_nn_graph <- function(
   if (require_dist) {
     check_nn_graph_dist_values(graph$dist, name)
   }
-  self <- has_self_neighbors(graph)
   if (self && warn_self) {
     warning(
       name,

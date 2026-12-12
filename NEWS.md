@@ -1,3 +1,9 @@
+# quadra 0.4.1
+
+* Reusing a neighbor graph is faster. Quadra now checks the indices for
+  invalid values, duplicates and self-neighbors in one pass, including
+  columns beyond the largest requested `k`.
+
 # quadra 0.4.0
 
 ## Neighbor search

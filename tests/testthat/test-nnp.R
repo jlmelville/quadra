@@ -1088,3 +1088,34 @@ test_that("self-free graphs keep metadata and validate beyond the scored prefix"
   graph$idx[2, 2] <- 3
   expect_error(prepare_supplied_nn_graph(graph, 1), "duplicate")
 })
+
+test_that("graph checks include every column and preserve diagnostic order", {
+  idx <- rbind(c(2L, 3L, 4L), c(3L, 4L, 1L), c(4L, 1L, 2L), c(1L, 2L, 3L))
+  reference <- list(idx = idx)
+  score <- function(graph) nn_preservation(reference, graph, k = 1)
+  for (type in c("integer", "double")) {
+    storage.mode(idx) <- type
+    graph <- list(idx = idx)
+    graph$idx[4, 3] <- 4L
+    expect_warning(
+      result <- nn_preservation(reference, graph, k = 1, ret_extra = TRUE),
+      "Xout contains self-neighbors"
+    )
+    expect_identical(result$nn_out$idx, idx[, 1, drop = FALSE])
+
+    # Each new error takes priority over the earlier rows' errors.
+    graph$idx[1, 3] <- idx[1, 1]
+    expect_error(score(graph), "Xout idx must not contain duplicate")
+    graph$idx[2, 3] <- 0L
+    expect_error(score(graph), "Xout idx values must be between")
+    graph$idx[3, 3] <- NA_integer_
+    expect_error(score(graph), "Xout idx must contain finite integer indices")
+  }
+  graph <- reference
+  for (value in c(1.5, Inf, NaN)) {
+    graph$idx[4, 3] <- value
+    expect_error(score(graph), "Xout idx must contain finite integer indices")
+  }
+  graph$idx[4, 3] <- 1e100
+  expect_error(score(graph), "Xout idx values must be between")
+})

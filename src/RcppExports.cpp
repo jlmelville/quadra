@@ -21,6 +21,16 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// scan_neighbor_indices
+List scan_neighbor_indices(SEXP idx);
+RcppExport SEXP _quadra_scan_neighbor_indices(SEXP idxSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< SEXP >::type idx(idxSEXP);
+    rcpp_result_gen = Rcpp::wrap(scan_neighbor_indices(idx));
+    return rcpp_result_gen;
+END_RCPP
+}
 // neighbor_overlap_counts
 IntegerMatrix neighbor_overlap_counts(const NumericMatrix& idx, const NumericMatrix& ref_idx, const IntegerVector& k, double n_threads);
 RcppExport SEXP _quadra_neighbor_overlap_counts(SEXP idxSEXP, SEXP ref_idxSEXP, SEXP kSEXP, SEXP n_threadsSEXP) {
@@ -199,6 +209,7 @@ END_RCPP
 
 static const R_CallMethodDef CallEntries[] = {
     {"_quadra_mutual_neighbor_counts_cpp", (DL_FUNC) &_quadra_mutual_neighbor_counts_cpp, 2},
+    {"_quadra_scan_neighbor_indices", (DL_FUNC) &_quadra_scan_neighbor_indices, 1},
     {"_quadra_neighbor_overlap_counts", (DL_FUNC) &_quadra_neighbor_overlap_counts, 4},
     {"_quadra_random_distances", (DL_FUNC) &_quadra_random_distances, 8},
     {"_quadra_rnx_auc_direct", (DL_FUNC) &_quadra_rnx_auc_direct, 2},

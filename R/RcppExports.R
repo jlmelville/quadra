@@ -5,6 +5,10 @@ mutual_neighbor_counts_cpp <- function(idx, k) {
     .Call(`_quadra_mutual_neighbor_counts_cpp`, idx, k)
 }
 
+scan_neighbor_indices <- function(idx) {
+    .Call(`_quadra_scan_neighbor_indices`, idx)
+}
+
 neighbor_overlap_counts <- function(idx, ref_idx, k, n_threads = 0) {
     .Call(`_quadra_neighbor_overlap_counts`, idx, ref_idx, k, n_threads)
 }

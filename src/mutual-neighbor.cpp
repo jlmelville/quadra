@@ -5,7 +5,7 @@
 
 #include "native-validation.h"
 
-// R removes self-neighbors and checks for duplicates.
+// Graph preparation removes self-neighbors and checks for duplicates.
 // [[Rcpp::export(rng = false)]]
 Rcpp::IntegerVector mutual_neighbor_counts_cpp(const Rcpp::NumericMatrix &idx,
                                                int k) {
