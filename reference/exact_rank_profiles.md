@@ -103,6 +103,12 @@ agreement. <https://proceedings.mlr.press/v4/lee08a.html> [ZADU
 0.5.4](https://github.com/hj-n/zadu/tree/v0.5.4) instead reports one
 minus the normalized error.
 
+## See also
+
+[`selected_rank_profiles()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)
+for faster scoring when only input neighbors and selected neighborhood
+sizes matter.
+
 ## Examples
 
 ``` r

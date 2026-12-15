@@ -42,12 +42,19 @@ depends on which metric you run and how much memory is available.
   neighbors. Brute-force search still compares every pair. For
   approximate search, [spot-check a few
   queries](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search).
-- **Exact ranks.** With Euclidean coordinates,
-  [`exact_rank_profiles()`](https://jlmelville.github.io/quadra/reference/exact_rank_profiles.md)
-  can score a sample of queries against every candidate. It needs only
-  one query’s ranks at a time, but scoring *all* queries still requires
-  quadratic distance work. [Try a query
-  sample](#sample-queries-when-the-full-neighbor-pool-matters).
+- **Exact ranks.** For continuity or RNX at a few neighborhood sizes,
+  save the input neighbors with
+  [`rank_neighbors()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)
+  and reuse them in
+  [`selected_rank_profiles()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)
+  for each fit. [See what happens as a gap
+  widens](https://jlmelville.github.io/quadra/articles/local-preservation.html#do-we-lose-any-more-neighbors-if-we-widen-the-gap).
+  For trustworthiness or RNX AUC, use
+  [`exact_rank_profiles()`](https://jlmelville.github.io/quadra/reference/exact_rank_profiles.md).
+  With Euclidean coordinates, both approaches let you [sample
+  queries](#sample-queries-when-the-full-neighbor-pool-matters) and keep
+  every candidate. Finding exact input neighbors for all queries still
+  takes quadratic distance work.
 - **Label retrieval.** Give
   [`roc_auc()`](https://jlmelville.github.io/quadra/reference/roc_auc.md)
   or
@@ -178,6 +185,16 @@ That answers a different question from recovering the same individual
 images. In the MNIST comparison, t-SNE’s same-digit lead shrank at each
 cutoff in all 12 pairings. [MNIST fit
 comparison](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#does-the-early-lead-depend-on-the-settings)
+
+Two fits can keep the same number of neighbors. How far down the list
+did the others go? For continuity at 15 and 50, you can reuse
+`rank_neighbors(pca_nn$nn_in, k = 50)` in
+[`selected_rank_profiles()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)
+for every fit. That follows the neighbors the approximate search found,
+in the order it returned them. For exact Euclidean input ranks, pass `x`
+to
+[`rank_neighbors()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)
+instead.
 
 For a closer look at the finalists, I’d run
 [`exact_rank_profiles()`](https://jlmelville.github.io/quadra/reference/exact_rank_profiles.md)

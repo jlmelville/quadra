@@ -17,6 +17,9 @@ Compare neighbors or rank agreement between the input and embedding.
   : Pointwise Trustworthiness and Continuity
 - [`exact_rank_profiles()`](https://jlmelville.github.io/quadra/reference/exact_rank_profiles.md)
   : Exact Rank Profiles from Euclidean Coordinates
+- [`selected_rank_profiles()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)
+  [`rank_neighbors()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)
+  : Score Input Neighbors at Selected Neighborhood Sizes
 - [`rnx_curve()`](https://jlmelville.github.io/quadra/reference/rnx_curve.md)
   : RNX Curve
 - [`rnx_auc()`](https://jlmelville.github.io/quadra/reference/rnx_auc.md)

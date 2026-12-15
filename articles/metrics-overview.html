@@ -176,11 +176,15 @@ radii (which also need distances) and reciprocal neighbors. Brute-force
 search still compares every pair. For approximate search, <a href="mnist-pca-umap.html#spot-check-the-pixel-neighbor-search">spot-check
 a few queries</a>.</li>
 <li>
-<strong>Exact ranks.</strong> With Euclidean coordinates,
-<code><a href="../reference/exact_rank_profiles.html">exact_rank_profiles()</a></code> can score a sample of queries against
-every candidate. It needs only one query’s ranks at a time, but scoring
-<em>all</em> queries still requires quadratic distance work. <a href="#sample-queries-when-the-full-neighbor-pool-matters">Try a query
-sample</a>.</li>
+<strong>Exact ranks.</strong> For continuity or RNX at a few
+neighborhood sizes, save the input neighbors with
+<code><a href="../reference/selected_rank_profiles.html">rank_neighbors()</a></code> and reuse them in
+<code><a href="../reference/selected_rank_profiles.html">selected_rank_profiles()</a></code> for each fit. <a href="local-preservation.html#do-we-lose-any-more-neighbors-if-we-widen-the-gap">See
+what happens as a gap widens</a>. For trustworthiness or RNX AUC, use
+<code><a href="../reference/exact_rank_profiles.html">exact_rank_profiles()</a></code>. With Euclidean coordinates, both
+approaches let you <a href="#sample-queries-when-the-full-neighbor-pool-matters">sample
+queries</a> and keep every candidate. Finding exact input neighbors for
+all queries still takes quadratic distance work.</li>
 <li>
 <strong>Label retrieval.</strong> Give <code><a href="../reference/roc_auc.html">roc_auc()</a></code> or
 <code><a href="../reference/pr_auc.html">pr_auc()</a></code> the map coordinates in <code>coords</code> and a
@@ -293,6 +297,13 @@ report <strong>same-digit precision at 1, 5 and 15</strong> with
 recovering the same individual images. In the MNIST comparison, t-SNE’s
 same-digit lead shrank at each cutoff in all 12 pairings. <a href="mnist-pca-umap.html#does-the-early-lead-depend-on-the-settings">MNIST
 fit comparison</a></p>
+<p>Two fits can keep the same number of neighbors. How far down the list
+did the others go? For continuity at 15 and 50, you can reuse
+<code>rank_neighbors(pca_nn$nn_in, k = 50)</code> in
+<code><a href="../reference/selected_rank_profiles.html">selected_rank_profiles()</a></code> for every fit. That follows the
+neighbors the approximate search found, in the order it returned them.
+For exact Euclidean input ranks, pass <code>x</code> to
+<code><a href="../reference/selected_rank_profiles.html">rank_neighbors()</a></code> instead.</p>
 <p>For a closer look at the finalists, I’d run
 <code><a href="../reference/exact_rank_profiles.html">exact_rank_profiles()</a></code> on the same few hundred queries
 against the full candidate pool. Trustworthiness penalizes distant
