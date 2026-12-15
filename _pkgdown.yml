@@ -37,6 +37,7 @@ reference:
       - trustworthiness
       - pointwise_rank_preservation
       - exact_rank_profiles
+      - selected_rank_profiles
       - rnx_curve
       - rnx_auc
       - pointwise_rnx

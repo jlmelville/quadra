@@ -49,6 +49,14 @@ coordinate_rank_profiles <- function(input, embeddings, k, mrre, query_rows) {
     .Call(`_quadra_coordinate_rank_profiles`, input, embeddings, k, mrre, query_rows)
 }
 
+rank_neighbor_indices <- function(input, k, query_rows, n_threads) {
+    .Call(`_quadra_rank_neighbor_indices`, input, k, query_rows, n_threads)
+}
+
+selected_rank_profile <- function(embedding, neighbors, query_rows, k, mrre, n_threads) {
+    .Call(`_quadra_selected_rank_profile`, embedding, neighbors, query_rows, k, mrre, n_threads)
+}
+
 triplet_sample <- function(triplets, xin, xout, metric_in = "sqeuclidean", metric_out = "sqeuclidean", n_threads = 0) {
     .Call(`_quadra_triplet_sample`, triplets, xin, xout, metric_in, metric_out, n_threads)
 }

@@ -109,6 +109,7 @@ format_sources=(
   src/distance.h
   src/neighbor-overlap-core.h
   src/native-validation.h
+  src/rank-tree.h
   tools/tsan-neighbor-overlap.cpp
 )
 

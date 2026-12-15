@@ -145,8 +145,12 @@ grid <- as.matrix(expand.grid(
   y = seq(-1, 1, length.out = 14)
 ))
 sheet <- grid + matrix(runif(length(grid), -0.02, 0.02), ncol = 2)
-split_sheet <- sheet
-split_sheet[sheet[, 1] > 0, 1] <- sheet[sheet[, 1] > 0, 1] + 1
+open_gap <- function(xy, shift) {
+  right <- xy[, 1] > 0
+  xy[right, 1] <- xy[right, 1] + shift
+  xy
+}
+split_sheet <- open_gap(sheet, 1)
 before <- as.matrix(dist(sheet))
 after <- as.matrix(dist(split_sheet))
 tear <- pointwise_rank_preservation(before, after, k = 12)
@@ -190,6 +194,64 @@ knitr::include_graphics("figures/pointwise-plot.png")
 
 Most of the observations away from the cut keep their neighbors. The bright strip changes
 columns when the direction of the comparison reverses.
+
+### Do we lose any more neighbors if we widen the gap?
+
+As far as neighbor overlap is concerned, a point that slips from 12th to 13th place might
+just as well have ended up 279th. Continuity makes a distinction between the two. Let's see
+what happens if we vary how far we move the right half of the grid.
+
+I'll use the 28 points in the two columns closest to the cut as queries. Each can still
+have any of the other 279 points as a neighbor. We're always starting with the same grid,
+so let's find each query's 12 nearest neighbors once and reuse them for every shift.
+
+```{r local-gap-ranks}
+edge <- which(abs(sheet[, 1]) < 0.1)
+ref <- rank_neighbors(
+  sheet,
+  k = 12,
+  query_rows = edge
+)
+
+score_gap <- function(shift) {
+  xy <- open_gap(sheet, shift)
+  p <- selected_rank_profiles(
+    ref,
+    list(split = xy),
+    k = 12
+  )$split
+  data.frame(
+    shift = shift,
+    overlap = mean(p$retained) / 12,
+    continuity = mean(p$continuity)
+  )
+}
+gap_scores <- rbind(
+  score_gap(0.5),
+  score_gap(1),
+  score_gap(2)
+)
+round(gap_scores, 3)
+```
+
+```{r local-gap-ranks-check, include=FALSE}
+stopifnot(
+  length(edge) == 28,
+  length(unique(gap_scores$overlap)) == 1,
+  all(diff(gap_scores$continuity) < 0),
+  gap_scores$continuity[2] == mean(tear$continuity[edge, 1])
+)
+```
+
+We keep 59.2% of the original neighbors each time. Even with a shift of 0.5, all 12
+nearest neighbors of each query are on its own side of the gap. As the gap widens, more
+points on the query's side overtake the missing neighbors in the ranking. That's why
+continuity falls even though we haven't lost any more neighbors.
+
+For a series of fits, give `rank_neighbors()` the largest `k` you'll need. With the
+neighbors we've saved here we could ask for `k = c(5, 12)` in `selected_rank_profiles()`.
+To get the fraction retained at each size, divide the two column means of `retained` by
+5 and 12 respectively.
 
 ## Local Procrustes Error
 
@@ -413,9 +475,11 @@ pool while scoring the same audit queries.
 ## Can the same neighbors come back in a different order?
 
 Mean relative rank error (MRRE) measures how far individual neighbors move in the ranking.
-`mrre_input` follows the first `k` input neighbors into the embedding. `mrre_output` follows the
-embedding's first `k` neighbors back to the input. Both weight a change at rank 1 twice as much as
-the same change at rank 2. Zero means all selected ranks are unchanged.
+With `mrre = TRUE`, `selected_rank_profiles()` gives you `mrre_input`, which follows the first
+`k` input neighbors into the embedding. With the same option, `exact_rank_profiles()` also
+gives you `mrre_output`, which follows the embedding's first `k` neighbors back to the input.
+Both weight a change at rank 1 twice as much as the same change at rank 2. Zero means all
+selected ranks are unchanged.
 [Co-ranking definitions, equations 5 and 6](https://proceedings.mlr.press/v4/lee08a/lee08a.pdf)
 
 Keep the query at zero and cycle its three nearest neighbors in opposite directions. In the first

@@ -1,12 +1,16 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <numeric>
+#include <stdexcept>
 #include <vector>
 
 #include <Rcpp.h>
 
 #include "native-validation.h"
+#include "pforr.h"
+#include "rank-tree.h"
 
 using namespace Rcpp;
 
@@ -51,8 +55,8 @@ int validate_exact_distance_matrices(const NumericMatrix &din,
 }
 
 bool rank_value_less(double lhs, double rhs) {
-  const bool lhs_missing = ISNAN(lhs);
-  const bool rhs_missing = ISNAN(rhs);
+  const bool lhs_missing = std::isnan(lhs);
+  const bool rhs_missing = std::isnan(rhs);
   if (lhs_missing || rhs_missing) {
     return !lhs_missing && rhs_missing;
   }
@@ -372,24 +376,32 @@ List pointwise_rnx_exact(const NumericMatrix &din, const NumericMatrix &dout,
   return List::create(Named("auc") = auc, Named("curve") = curve);
 }
 
+// Take the data pointer on the main thread, before dispatching any queries.
+struct Coordinates {
+  const double *data;
+  std::size_t n;
+  int dims;
+  explicit Coordinates(const NumericMatrix &x)
+      : data(x.begin()), n(x.nrow()), dims(x.ncol()) {}
+};
+
 // Form Euclidean distances in coordinate order, as in stats::dist(). Updating
 // all candidates together keeps the inner loop contiguous in R's columns.
 template <typename Vector>
-void fill_euclidean_distances(const NumericMatrix &x, std::size_t row,
+void fill_euclidean_distances(const Coordinates &x, std::size_t row,
                               Vector &distances) {
-  const auto n_obs = static_cast<std::size_t>(x.nrow());
   std::fill(distances.begin(), distances.end(), 0.0);
-  for (int dim = 0; dim < x.ncol(); ++dim) {
-    const double *column = x.begin() + static_cast<std::size_t>(dim) * n_obs;
+  for (int dim = 0; dim < x.dims; ++dim) {
+    const double *column = x.data + static_cast<std::size_t>(dim) * x.n;
     const double anchor = column[row];
-    for (std::size_t j = 0; j < n_obs; ++j) {
+    for (std::size_t j = 0; j < x.n; ++j) {
       const double delta = anchor - column[j];
       distances[j] += delta * delta;
     }
   }
   for (auto &value : distances) {
-    if (!R_FINITE(value)) {
-      stop("Nonfinite computed Euclidean distance");
+    if (!std::isfinite(value)) {
+      throw std::runtime_error("Nonfinite computed Euclidean distance");
     }
     value = std::sqrt(value);
   }
@@ -401,14 +413,14 @@ NumericVector euclidean_distances_from_row(const NumericMatrix &x, int row) {
     stop("row must index a coordinate row");
   }
   NumericVector distances(x.nrow());
-  fill_euclidean_distances(x, row - 1, distances);
+  fill_euclidean_distances(Coordinates(x), row - 1, distances);
   return distances;
 }
 
 std::vector<std::size_t> euclidean_row_ranks(const NumericMatrix &x,
                                              std::size_t row,
                                              std::vector<double> &distances) {
-  fill_euclidean_distances(x, row, distances);
+  fill_euclidean_distances(Coordinates(x), row, distances);
   return first_tie_ranks(distances.size(), row,
                          [&](std::size_t j) { return distances[j]; });
 }
@@ -449,6 +461,18 @@ struct CoordinateRankProfile {
         mrre_input(n, mrre ? n_sizes : 0), mrre_output(n, mrre ? n_sizes : 0) {}
 };
 
+std::vector<double>
+relative_rank_normalizers(int n, const std::vector<std::size_t> &sizes,
+                          bool mrre) {
+  const auto max_k = mrre ? *std::max_element(sizes.begin(), sizes.end()) : 0;
+  std::vector<double> normalizers(max_k + 1);
+  for (std::size_t r = 1; r <= max_k; ++r) {
+    const double rank = static_cast<double>(r);
+    normalizers[r] = normalizers[r - 1] + (n - 2.0 * rank) / rank;
+  }
+  return normalizers;
+}
+
 // [[Rcpp::export(rng = false)]]
 List coordinate_rank_profiles(const NumericMatrix &input,
                               const List &embeddings, const IntegerVector &k,
@@ -465,12 +489,8 @@ List coordinate_rank_profiles(const NumericMatrix &input,
   quadra::checked_matrix_size<double>(n_queries, n_sizes,
                                       "rank profile output");
   const auto normalizers = penalty_normalizers(n, sizes);
-  const auto max_k = mrre ? *std::max_element(sizes.begin(), sizes.end()) : 0;
-  std::vector<double> errors(max_k + 1), mrre_normalizers(max_k + 1);
-  for (std::size_t r = 1; r <= max_k; ++r) {
-    const double rank = static_cast<double>(r);
-    mrre_normalizers[r] = mrre_normalizers[r - 1] + (n - 2.0 * rank) / rank;
-  }
+  const auto mrre_normalizers = relative_rank_normalizers(n, sizes, mrre);
+  std::vector<double> errors(mrre_normalizers.size());
   std::vector<NumericMatrix> maps;
   std::vector<CoordinateRankProfile> profiles;
   for (R_xlen_t m = 0; m < embeddings.size(); ++m) {
@@ -522,4 +542,177 @@ List coordinate_rank_profiles(const NumericMatrix &input,
     result[m] = profile;
   }
   return result;
+}
+
+namespace {
+
+// R's interrupt and allocation APIs stay on the calling thread. Each worker
+// owns its scratch space and writes disjoint rows of preallocated results.
+template <typename Worker>
+void rank_batches(std::size_t n, std::size_t batch, std::size_t threads,
+                  Worker worker) {
+  for (std::size_t start = 0; start < n; start += batch) {
+    checkUserInterrupt();
+    pforr::parallel_for(start, std::min(start + batch, n), worker, threads, 4);
+  }
+}
+
+void scan_selected_ranks(const Coordinates &map, int row, const int *neighbors,
+                         std::size_t stride, std::vector<double> &distances,
+                         std::vector<int> &ranks) {
+  fill_euclidean_distances(map, row, distances);
+  // Contiguous counts are cheap even for several hundred neighbors. For
+  // wider prefixes, bound the work by the cost of one full ranking.
+  if (ranks.size() > 768) {
+    const auto all = first_tie_ranks(
+        map.n, row, [&](std::size_t j) { return distances[j]; });
+    for (std::size_t j = 0; j < ranks.size(); ++j) {
+      ranks[j] = static_cast<int>(all[neighbors[j * stride] - 1]);
+    }
+    return;
+  }
+
+  distances[row] = std::numeric_limits<double>::infinity();
+  for (std::size_t j = 0; j < ranks.size(); ++j) {
+    const std::size_t id = neighbors[j * stride] - 1;
+    const double d = distances[id];
+    int preceding = 0;
+    // Only lower row numbers win a tie.
+    for (std::size_t i = 0; i < id; ++i)
+      preceding += distances[i] <= d;
+    for (std::size_t i = id + 1; i < map.n; ++i)
+      preceding += distances[i] < d;
+    ranks[j] = preceding + 1;
+  }
+}
+
+} // namespace
+
+// [[Rcpp::export(rng = false)]]
+IntegerMatrix rank_neighbor_indices(const NumericMatrix &input, int k,
+                                    const IntegerVector &query_rows,
+                                    double n_threads) {
+  const auto threads = quadra::checked_thread_count(n_threads);
+  if (input.ncol() < 1 || k < 1 || k > (input.nrow() - 1) / 2) {
+    stop("Invalid reference coordinates or neighborhood size");
+  }
+  validate_query_rows(query_rows, input.nrow());
+  const auto nq =
+      quadra::checked_matrix_extent(query_rows.size(), "query_rows");
+  quadra::checked_matrix_size<int>(nq, k, "rank neighbors");
+  IntegerMatrix neighbors(nq, k);
+  const Coordinates x(input);
+  const int *rows = query_rows.begin();
+  int *out = neighbors.begin();
+
+  rank_batches(nq, 64, threads, [&](std::size_t first, std::size_t end) {
+    std::vector<double> distances(x.n);
+    std::vector<int> order(x.n);
+    for (auto i = first; i < end; ++i) {
+      const int row = rows[i] - 1;
+      fill_euclidean_distances(x, row, distances);
+      distances[row] = std::numeric_limits<double>::infinity();
+      std::iota(order.begin(), order.end(), 0);
+      std::partial_sort(order.begin(), order.begin() + k, order.end(),
+                        [&](int a, int b) {
+                          return distances[a] < distances[b] ||
+                                 (distances[a] == distances[b] && a < b);
+                        });
+      for (int j = 0; j < k; ++j)
+        out[i + static_cast<std::size_t>(j) * nq] = order[j] + 1;
+    }
+  });
+  return neighbors;
+}
+
+// [[Rcpp::export(rng = false)]]
+List selected_rank_profile(const NumericMatrix &embedding,
+                           const IntegerMatrix &neighbors,
+                           const IntegerVector &query_rows,
+                           const IntegerVector &k, bool mrre,
+                           double n_threads) {
+  const auto threads = quadra::checked_thread_count(n_threads);
+  const int n = embedding.nrow();
+  const int nq = neighbors.nrow();
+  if (n < 3 || embedding.ncol() < 1 || query_rows.size() != nq) {
+    stop("Incompatible embedding and query dimensions");
+  }
+  validate_query_rows(query_rows, n);
+  const auto sizes = validate_rank_penalty_ks(k, n);
+  const auto width = *std::max_element(sizes.begin(), sizes.end());
+  if (width > static_cast<std::size_t>(neighbors.ncol())) {
+    stop("Too few reference neighbors for k");
+  }
+  const int *ids = neighbors.begin(), *rows = query_rows.begin();
+  std::vector<int> seen(n, -1);
+  for (int i = 0; i < nq; ++i) {
+    if (i % 1024 == 0)
+      checkUserInterrupt();
+    for (std::size_t j = 0; j < width; ++j) {
+      const int id = ids[i + j * nq];
+      if (id < 1 || id > n || id == rows[i] || seen[id - 1] == i) {
+        stop("Expected distinct, non-self reference neighbors within the "
+             "embedding");
+      }
+      seen[id - 1] = i;
+    }
+  }
+
+  const int nk = quadra::checked_matrix_extent(k.size(), "k");
+  quadra::checked_matrix_size<double>(nq, nk, "rank profile output");
+  NumericMatrix continuity(nq, nk), curve(nq, nk), error(nq, mrre ? nk : 0);
+  IntegerMatrix retained(nq, nk);
+  double *scores = continuity.begin(), *rnx = curve.begin(),
+         *errors = error.begin();
+  int *counts = retained.begin();
+  const auto normalizers = penalty_normalizers(n, sizes);
+  const auto divisors = relative_rank_normalizers(n, sizes, mrre);
+
+  const Coordinates map(embedding);
+  // Small batches often finish scanning before a shared index pays off.
+  const quadra::RankTree tree(map.data, n, map.dims == 2 && nq >= 256);
+  const std::size_t batch = tree.empty() ? 64 : 1024;
+  rank_batches(nq, batch, threads, [&](std::size_t first, std::size_t end) {
+    std::vector<int> ranks(width);
+    std::vector<double> distances(tree.empty() ? n : 0);
+    std::vector<double> relative(mrre ? width + 1 : 0);
+    for (auto i = first; i < end; ++i) {
+      const int row = rows[i] - 1;
+      if (tree.empty()) {
+        scan_selected_ranks(map, row, ids + i, nq, distances, ranks);
+      } else {
+        tree.ranks(map.data, map.data + map.n, row, ids + i, nq, ranks);
+      }
+      if (mrre) {
+        for (std::size_t j = 0; j < width; ++j) {
+          const double r = static_cast<double>(j + 1);
+          relative[j + 1] = relative[j] + std::abs(ranks[j] - r) / r;
+        }
+      }
+      for (std::size_t col = 0; col < sizes.size(); ++col) {
+        const auto size = sizes[col];
+        int shared = 0;
+        double penalty = 0;
+        for (std::size_t j = 0; j < size; ++j) {
+          const auto rank = static_cast<std::size_t>(ranks[j]);
+          if (rank <= size)
+            ++shared;
+          else
+            penalty += static_cast<double>(rank - size);
+        }
+        const auto offset = i + col * nq;
+        counts[offset] = shared;
+        scores[offset] = 1.0 - 2.0 * penalty / normalizers[col];
+        rnx[offset] = rnx_at_k(shared, 1, n - 1, size);
+        if (mrre)
+          errors[offset] = relative[size] / divisors[size];
+      }
+    }
+  });
+  List profile =
+      List::create(Named("continuity") = continuity, Named("curve") = curve);
+  if (mrre)
+    profile["mrre_input"] = error;
+  profile["retained"] = retained;
+  return profile;
 }

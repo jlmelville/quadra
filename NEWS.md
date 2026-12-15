@@ -1,3 +1,10 @@
+# quadra (development version)
+
+* `selected_rank_profiles()` scores continuity, RNX, retained neighbors and
+  optional input MRRE at the neighborhood sizes you choose. Save the reference
+  neighbors with `rank_neighbors()` to compare successive maps on the same
+  queries. Both functions can process queries in parallel with `n_threads`.
+
 # quadra 0.4.2
 
 * `mutual_neighbor_correlation()` counts reciprocal neighbors faster,

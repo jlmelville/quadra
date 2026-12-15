@@ -92,3 +92,7 @@ agreement. \url{https://proceedings.mlr.press/v4/lee08a.html}
 \href{https://github.com/hj-n/zadu/tree/v0.5.4}{ZADU 0.5.4} instead reports
 one minus the normalized error.
 }
+\seealso{
+\code{\link[=selected_rank_profiles]{selected_rank_profiles()}} for faster scoring when only input
+neighbors and selected neighborhood sizes matter.
+}

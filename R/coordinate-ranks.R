@@ -38,6 +38,8 @@
 #' embedding. Each score is exact for its query against the full pool. The
 #' column means summarize the sampled queries. Slicing `Xin` and the embeddings
 #' before the call changes the candidate pool and can change the scores.
+#' @seealso [selected_rank_profiles()] for faster scoring when only input
+#'   neighbors and selected neighborhood sizes matter.
 #' @references Venna and Kaski (2001) give the rank penalties for
 #' trustworthiness and continuity. \doi{10.1007/3-540-44668-0_68}
 #'
@@ -78,6 +80,16 @@ exact_rank_profiles <- function(
   query_rows = NULL
 ) {
   Xin <- prepare_input_matrix(Xin, name = "Xin", require_finite = TRUE)
+  embeddings <- prepare_rank_embeddings(embeddings, nrow(Xin))
+  mrre <- validate_scalar_logical(mrre, "mrre")
+  k <- validate_rank_penalty_k(k, nrow(Xin))
+  query_rows <- validate_query_rows(query_rows, nrow(Xin))
+  result <- coordinate_rank_profiles(Xin, embeddings, k, mrre, query_rows)
+  names(result) <- names(embeddings)
+  name_rank_profiles(result, rownames(Xin)[query_rows], k)
+}
+
+prepare_rank_embeddings <- function(embeddings, n) {
   if (
     !is.list(embeddings) || is.data.frame(embeddings) || !length(embeddings)
   ) {
@@ -86,30 +98,27 @@ exact_rank_profiles <- function(
       call. = FALSE
     )
   }
-  mrre <- validate_scalar_logical(mrre, "mrre")
-  k <- validate_rank_penalty_k(k, nrow(Xin))
-  query_rows <- validate_query_rows(query_rows, nrow(Xin))
-  embeddings <- lapply(
-    embeddings,
-    prepare_input_matrix,
-    name = "embedding",
-    require_finite = TRUE
-  )
-  result <- coordinate_rank_profiles(Xin, embeddings, k, mrre, query_rows)
-  names(result) <- names(embeddings)
-  rows <- rownames(Xin)[query_rows]
+  lapply(embeddings, function(x) {
+    x <- prepare_input_matrix(x, name = "embedding", require_finite = TRUE)
+    if (nrow(x) != n) {
+      stop(
+        "Each embedding must have the same rows as the reference",
+        call. = FALSE
+      )
+    }
+    x
+  })
+}
+
+name_rank_profiles <- function(result, rows, k) {
   lapply(result, function(profile) {
-    dimnames(profile$trustworthiness) <- dimnames(profile$continuity) <- list(
-      rows,
-      paste0("k", k)
-    )
-    dimnames(profile$retained) <- dimnames(profile$continuity)
-    if (mrre) {
-      dimnames(profile$mrre_input) <- dimnames(profile$trustworthiness)
-      dimnames(profile$mrre_output) <- dimnames(profile$trustworthiness)
+    for (field in setdiff(names(profile), c("curve", "auc"))) {
+      dimnames(profile[[field]]) <- list(rows, paste0("k", k))
     }
     dimnames(profile$curve) <- list(rows, paste0("rnx", k))
-    names(profile$auc) <- rows
+    if (!is.null(profile$auc)) {
+      names(profile$auc) <- rows
+    }
     profile
   })
 }

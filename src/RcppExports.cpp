@@ -157,6 +157,34 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// rank_neighbor_indices
+IntegerMatrix rank_neighbor_indices(const NumericMatrix& input, int k, const IntegerVector& query_rows, double n_threads);
+RcppExport SEXP _quadra_rank_neighbor_indices(SEXP inputSEXP, SEXP kSEXP, SEXP query_rowsSEXP, SEXP n_threadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const NumericMatrix& >::type input(inputSEXP);
+    Rcpp::traits::input_parameter< int >::type k(kSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type query_rows(query_rowsSEXP);
+    Rcpp::traits::input_parameter< double >::type n_threads(n_threadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(rank_neighbor_indices(input, k, query_rows, n_threads));
+    return rcpp_result_gen;
+END_RCPP
+}
+// selected_rank_profile
+List selected_rank_profile(const NumericMatrix& embedding, const IntegerMatrix& neighbors, const IntegerVector& query_rows, const IntegerVector& k, bool mrre, double n_threads);
+RcppExport SEXP _quadra_selected_rank_profile(SEXP embeddingSEXP, SEXP neighborsSEXP, SEXP query_rowsSEXP, SEXP kSEXP, SEXP mrreSEXP, SEXP n_threadsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::traits::input_parameter< const NumericMatrix& >::type embedding(embeddingSEXP);
+    Rcpp::traits::input_parameter< const IntegerMatrix& >::type neighbors(neighborsSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type query_rows(query_rowsSEXP);
+    Rcpp::traits::input_parameter< const IntegerVector& >::type k(kSEXP);
+    Rcpp::traits::input_parameter< bool >::type mrre(mrreSEXP);
+    Rcpp::traits::input_parameter< double >::type n_threads(n_threadsSEXP);
+    rcpp_result_gen = Rcpp::wrap(selected_rank_profile(embedding, neighbors, query_rows, k, mrre, n_threads));
+    return rcpp_result_gen;
+END_RCPP
+}
 // triplet_sample
 double triplet_sample(const NumericMatrix& triplets, const NumericMatrix& xin, const NumericMatrix& xout, const std::string& metric_in, const std::string& metric_out, double n_threads);
 RcppExport SEXP _quadra_triplet_sample(SEXP tripletsSEXP, SEXP xinSEXP, SEXP xoutSEXP, SEXP metric_inSEXP, SEXP metric_outSEXP, SEXP n_threadsSEXP) {
@@ -220,6 +248,8 @@ static const R_CallMethodDef CallEntries[] = {
     {"_quadra_pointwise_rnx_exact", (DL_FUNC) &_quadra_pointwise_rnx_exact, 3},
     {"_quadra_euclidean_distances_from_row", (DL_FUNC) &_quadra_euclidean_distances_from_row, 2},
     {"_quadra_coordinate_rank_profiles", (DL_FUNC) &_quadra_coordinate_rank_profiles, 5},
+    {"_quadra_rank_neighbor_indices", (DL_FUNC) &_quadra_rank_neighbor_indices, 4},
+    {"_quadra_selected_rank_profile", (DL_FUNC) &_quadra_selected_rank_profile, 6},
     {"_quadra_triplet_sample", (DL_FUNC) &_quadra_triplet_sample, 6},
     {"_quadra_triplet_plan_sample", (DL_FUNC) &_quadra_triplet_plan_sample, 8},
     {"_quadra_random_triplet_sample", (DL_FUNC) &_quadra_random_triplet_sample, 8},
