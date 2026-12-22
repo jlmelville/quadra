@@ -24,7 +24,7 @@ script_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(CDPATH='' cd -- "$script_dir/.." && pwd)
 cd "$repo_root"
 
-required_commands=(g++ mktemp uname)
+required_commands=(g++ mktemp uname Rscript)
 for required_command in "${required_commands[@]}"; do
   if ! command -v "$required_command" >/dev/null 2>&1; then
     printf '%s: required command not found: %s\n' \
@@ -44,11 +44,15 @@ cleanup() {
 }
 trap cleanup EXIT HUP INT TERM
 
+rnndescent_include=$(Rscript --vanilla -e '
+  cat(dirname(system.file("include/pforr.h", package = "rnndescent", mustWork = TRUE)))
+')
 test_executable="$scratch_dir/neighbor-overlap-tsan"
 g++ \
   -std=gnu++17 \
   -pthread \
   -Isrc \
+  -isystem "$rnndescent_include" \
   -Wall \
   -Wextra \
   -Wpedantic \

@@ -2,9 +2,8 @@
 
 #include <Rcpp.h>
 
-#include "pforr.h"
-
 #include "rnndescent/random.h"
+#include <pforr.h>
 
 #include "distance.h"
 #include "native-validation.h"

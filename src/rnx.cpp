@@ -8,8 +8,9 @@
 
 #include <Rcpp.h>
 
+#include <pforr.h>
+
 #include "native-validation.h"
-#include "pforr.h"
 #include "rank-tree.h"
 
 using namespace Rcpp;

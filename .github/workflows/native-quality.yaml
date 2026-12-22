@@ -49,6 +49,7 @@ jobs:
         with:
           packages: deps::.
           dependencies: '"hard"'
+        id: dependencies
 
       - name: Install native tools
         run: |
@@ -97,13 +98,6 @@ jobs:
             }
           ' "$RUNNER_TEMP/native-quality.log" >> "$GITHUB_STEP_SUMMARY"
 
-  thread-sanitizer:
-    name: ThreadSanitizer
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Exercise production parallel overlap counts
+      - name: Exercise parallel overlap counts under ThreadSanitizer
+        if: ${{ !cancelled() && steps.dependencies.outcome == 'success' }}
         run: tools/tsan-neighbor-overlap.sh
