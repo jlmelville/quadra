@@ -63,9 +63,9 @@ bool rank_value_less(double lhs, double rhs) {
   return lhs < rhs;
 }
 
-template <typename DistanceAt>
-std::vector<std::size_t> first_tie_ranks(std::size_t n_obs, std::size_t row,
-                                         DistanceAt distance_at) {
+std::vector<std::size_t> first_tie_ranks(const std::vector<double> &distances,
+                                         std::size_t row) {
+  const auto n_obs = distances.size();
   std::vector<std::size_t> order;
   order.reserve(n_obs - 1);
   for (std::size_t col = 0; col < n_obs; ++col) {
@@ -76,7 +76,7 @@ std::vector<std::size_t> first_tie_ranks(std::size_t n_obs, std::size_t row,
 
   std::stable_sort(order.begin(), order.end(),
                    [&](std::size_t lhs, std::size_t rhs) {
-                     return rank_value_less(distance_at(lhs), distance_at(rhs));
+                     return rank_value_less(distances[lhs], distances[rhs]);
                    });
 
   std::vector<std::size_t> ranks(n_obs, 0);
@@ -87,9 +87,13 @@ std::vector<std::size_t> first_tie_ranks(std::size_t n_obs, std::size_t row,
 }
 
 std::vector<std::size_t> row_ranks_first_ties(const NumericMatrix &distances,
-                                              std::size_t row) {
-  return first_tie_ranks(distances.nrow(), row,
-                         [&](std::size_t col) { return distances(row, col); });
+                                              std::size_t row,
+                                              std::vector<double> &buffer) {
+  // Gather the strided row once so the sort compares contiguous values.
+  for (std::size_t col = 0; col < buffer.size(); ++col) {
+    buffer[col] = distances(row, col);
+  }
+  return first_tie_ranks(buffer, row);
 }
 
 void accumulate_max_ranks(const std::vector<std::size_t> &ranks_in,
@@ -103,9 +107,11 @@ void accumulate_max_ranks(const std::vector<std::size_t> &ranks_in,
 }
 
 void add_max_ranks(const NumericMatrix &din, const NumericMatrix &dout,
-                   std::size_t row, std::vector<double> &histogram) {
-  accumulate_max_ranks(row_ranks_first_ties(din, row),
-                       row_ranks_first_ties(dout, row), row, histogram);
+                   std::vector<double> &buffer, std::size_t row,
+                   std::vector<double> &histogram) {
+  const auto ranks_in = row_ranks_first_ties(din, row, buffer);
+  const auto ranks_out = row_ranks_first_ties(dout, row, buffer);
+  accumulate_max_ranks(ranks_in, ranks_out, row, histogram);
 }
 
 std::vector<double> max_rank_histogram(const NumericMatrix &din,
@@ -113,12 +119,13 @@ std::vector<double> max_rank_histogram(const NumericMatrix &din,
                                        std::size_t n_obs) {
   const std::size_t n_ranks = n_obs - 1;
   std::vector<double> histogram(n_ranks + 1, 0);
+  std::vector<double> buffer(n_obs);
 
   for (std::size_t i = 0; i < n_obs; ++i) {
     if (i % 16 == 0) {
       Rcpp::checkUserInterrupt();
     }
-    add_max_ranks(din, dout, i, histogram);
+    add_max_ranks(din, dout, buffer, i, histogram);
   }
   return histogram;
 }
@@ -179,10 +186,11 @@ NumericVector rank_penalty_scores(const NumericMatrix &din,
   const std::size_t n_obs = validate_exact_distance_matrices(din, dout);
   const auto rank_ks = validate_rank_penalty_ks(k, n_obs);
   std::vector<double> penalties(rank_ks.size(), 0);
+  std::vector<double> buffer(n_obs);
 
   for (std::size_t i = 0; i < n_obs; ++i) {
-    const auto ranks_in = row_ranks_first_ties(din, i);
-    const auto ranks_out = row_ranks_first_ties(dout, i);
+    const auto ranks_in = row_ranks_first_ties(din, i, buffer);
+    const auto ranks_out = row_ranks_first_ties(dout, i, buffer);
 
     for (std::size_t j = 0; j < n_obs; ++j) {
       // A single row can require a pass over many cutoffs per neighbor.
@@ -335,10 +343,11 @@ List pointwise_rank_preservation_exact(const NumericMatrix &din,
   NumericMatrix trustworthiness(n_obs, n_sizes);
   NumericMatrix continuity(n_obs, n_sizes);
   const auto normalizers = penalty_normalizers(n_obs, rank_ks);
+  std::vector<double> buffer(n_obs);
 
   for (int i = 0; i < n_obs; ++i) {
-    const auto ranks_in = row_ranks_first_ties(din, i);
-    const auto ranks_out = row_ranks_first_ties(dout, i);
+    const auto ranks_in = row_ranks_first_ties(din, i, buffer);
+    const auto ranks_out = row_ranks_first_ties(dout, i, buffer);
     set_row_penalties(ranks_in, ranks_out, rank_ks, normalizers, i,
                       trustworthiness, continuity);
   }
@@ -359,13 +368,14 @@ List pointwise_rnx_exact(const NumericMatrix &din, const NumericMatrix &dout,
   NumericMatrix curve(n_obs, n_sizes);
   std::vector<double> histogram(n_ranks + 1, 0);
   std::vector<double> row_counts(rank_ks.empty() ? 0 : n_ranks);
+  std::vector<double> buffer(n_obs);
 
   for (int i = 0; i < n_obs; ++i) {
     if (i % 16 == 0) {
       Rcpp::checkUserInterrupt();
     }
     std::fill(histogram.begin(), histogram.end(), 0);
-    add_max_ranks(din, dout, i, histogram);
+    add_max_ranks(din, dout, buffer, i, histogram);
     auc[i] = rnx_auc_from_max_rank_histogram(
         histogram, 1, rank_ks.empty() ? nullptr : &row_counts);
     for (std::size_t col = 0; col < rank_ks.size(); ++col) {
@@ -421,8 +431,7 @@ std::vector<std::size_t> euclidean_row_ranks(const NumericMatrix &x,
                                              std::size_t row,
                                              std::vector<double> &distances) {
   fill_euclidean_distances(Coordinates(x), row, distances);
-  return first_tie_ranks(distances.size(), row,
-                         [&](std::size_t j) { return distances[j]; });
+  return first_tie_ranks(distances, row);
 }
 
 // Each selected rank occurs exactly once, so every nonzero slot is
@@ -564,8 +573,7 @@ void scan_selected_ranks(const Coordinates &map, int row, const int *neighbors,
   // Contiguous counts are cheap even for several hundred neighbors. For
   // wider prefixes, bound the work by the cost of one full ranking.
   if (ranks.size() > 768) {
-    const auto all = first_tie_ranks(
-        map.n, row, [&](std::size_t j) { return distances[j]; });
+    const auto all = first_tie_ranks(distances, row);
     for (std::size_t j = 0; j < ranks.size(); ++j) {
       ranks[j] = static_cast<int>(all[neighbors[j * stride] - 1]);
     }

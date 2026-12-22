@@ -138,6 +138,21 @@ test_that("exact rank profiles retain the first-tie policy after permutation", {
   )
 })
 
+test_that("dense ranks follow rows and break ties by column order", {
+  din <- unname(as.matrix(dist(c(0, 9, 1, 3))))
+  dout <- din
+  # Only the first query changes. Column 2 wins its new tie with column 3.
+  dout[1, 2] <- dout[1, 3]
+
+  scores <- pointwise_rank_preservation(din, dout, k = 1)
+  expect_equal(scores$trustworthiness[, 1], c(0, 1, 1, 1))
+  expect_equal(scores$continuity[, 1], c(0.5, 1, 1, 1))
+  expect_equal(trustworthiness(din, dout, 1), 0.75)
+  expect_equal(continuity(din, dout, 1), 0.875)
+  expect_equal(rnx_curve(din, dout), rnx_profile_reference(din, dout, 1:2))
+  expect_equal(pointwise_rnx(din, dout)$auc, c(-0.5, 1, 1, 1))
+})
+
 test_that("exact rank profiles can be worse than random", {
   din <- distance_matrix(matrix(c(0, 1, 3, 10), ncol = 1))
   dout <- distance_matrix(matrix(c(0, 10, 3, 1), ncol = 1))
