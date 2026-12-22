@@ -1,14 +1,20 @@
-# quadra 0.4.2.9000
+# quadra 0.5.0
 
+* `selected_rank_profiles()` scores continuity, RNX, retained neighbors and
+  optional input MRRE at the neighborhood sizes you choose. Save the reference
+  neighbors with `rank_neighbors()` to compare successive maps on the same
+  queries. Both functions can process queries in parallel with `n_threads`.
+* Print a saved reference to see how many observations you queried and the
+  largest `k` you can score. For a reference called `ref`, use `ref$neighbors`
+  to inspect the indices.
+* `nn_preservation()` and `nbr_pres_knn()` use less memory when comparing
+  neighbor graphs. `mutual_neighbor_correlation()` also uses less memory
+  when the neighbor indices are integers.
 * `trustworthiness()`, `continuity()`, `rnx_curve()` and `rnx_auc()` run faster
   on dense distance matrices. Ties still follow column order.
 * `nbr_pres()` now finds the neighborhood cutoff without fully sorting each
   row of distances. It still includes all neighbors tied at the cutoff and
   caps each score at one.
-* `selected_rank_profiles()` scores continuity, RNX, retained neighbors and
-  optional input MRRE at the neighborhood sizes you choose. Save the reference
-  neighbors with `rank_neighbors()` to compare successive maps on the same
-  queries. Both functions can process queries in parallel with `n_threads`.
 
 # quadra 0.4.2
 

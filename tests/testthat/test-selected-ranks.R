@@ -31,6 +31,21 @@ test_that("selected ranks and saved references match full profiles", {
   )
 })
 
+test_that("printing saved ranks summarizes the queries without listing indices", {
+  one <- rank_neighbors(cbind(1:7), k = 1, query_rows = 4)
+  expect_match(
+    capture.output(print(one)),
+    "1 of 7 observations queried, max k = 1$"
+  )
+
+  ref <- rank_neighbors(cbind(1:1000), k = c(15, 2), query_rows = 500:1)
+  output <- capture.output(result <- withVisible(print(ref)))
+  expect_length(output, 1L)
+  expect_match(output, "500 of 1000 observations queried, max k = 15$")
+  expect_false(result$visible)
+  expect_identical(result$value, ref)
+})
+
 test_that("equal distances and zero-distance duplicates honor global row order", {
   # Distinct squared distances from the first point round to the same
   # Euclidean distance. The earlier row must win the tie.

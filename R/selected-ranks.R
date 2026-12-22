@@ -38,7 +38,10 @@
 #'
 #' @return `rank_neighbors()` returns a list of class `quadra_rank_neighbors`
 #'   containing `neighbors` (one row of ordered, non-self indices per query),
-#'   `query_rows` and the full observation count `n_obs`.
+#'   `query_rows` and the full observation count `n_obs`. Printing the result
+#'   shows how many observations you queried and the largest `k` you can
+#'   score without repeating the search. Use `ref$neighbors` to see the
+#'   indices for a saved reference `ref`.
 #'
 #'   `selected_rank_profiles()` returns one list per embedding, preserving
 #'   names and order. Each contains matrices of `continuity`, RNX (`curve`),
@@ -49,6 +52,7 @@
 #' x <- as.matrix(iris[, 1:4])
 #' y <- prcomp(x)$x[, 1:2]
 #' ref <- rank_neighbors(x, k = 15, query_rows = seq(1, nrow(x), by = 3))
+#' ref
 #' scores <- selected_rank_profiles(ref, list(PCA = y), k = c(5, 15))
 #' colMeans(scores$PCA$continuity)
 #' # Reuse the same queries and neighbors for another map
@@ -118,6 +122,17 @@ rank_neighbors <- function(Xin, k, query_rows = NULL, n_threads = 0) {
     list(neighbors = neighbors, query_rows = rows, n_obs = n),
     class = "quadra_rank_neighbors"
   )
+}
+
+#' @export
+print.quadra_rank_neighbors <- function(x, ...) {
+  cat(sprintf(
+    "<quadra_rank_neighbors> %d of %d observations queried, max k = %d\n",
+    nrow(x$neighbors),
+    x$n_obs,
+    ncol(x$neighbors)
+  ))
+  invisible(x)
 }
 
 is_rank_graph <- function(x) {
