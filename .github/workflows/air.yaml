@@ -27,7 +27,7 @@ jobs:
           version: "0.13.0"
 
       - name: Set up R for Markdown checks
-        uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
+        uses: r-lib/actions/setup-r@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2.14.1
         with:
           use-public-rspm: true
 
