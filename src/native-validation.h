@@ -5,11 +5,25 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <variant>
 #include <vector>
 
 #include <Rcpp.h>
 
 namespace quadra {
+
+// Keep integer and double graphs in their original storage. The caller must
+// check index values before narrowing or using them as offsets.
+inline std::variant<Rcpp::IntegerMatrix, Rcpp::NumericMatrix>
+neighbor_matrix(SEXP idx) {
+  if (!Rf_isMatrix(idx) || (TYPEOF(idx) != INTSXP && TYPEOF(idx) != REALSXP)) {
+    Rcpp::stop("idx must be an integer or double matrix");
+  }
+  if (TYPEOF(idx) == INTSXP) {
+    return Rcpp::IntegerMatrix(idx);
+  }
+  return Rcpp::NumericMatrix(idx);
+}
 
 // Public argument contracts belong in R. These guards protect independently
 // callable registered routines before narrowing, allocation, or thread setup.

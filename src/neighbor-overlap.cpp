@@ -55,13 +55,9 @@ template <int RTYPE> List scan_neighbor_rows(const Matrix<RTYPE> &idx) {
 
 // [[Rcpp::export(rng = false)]]
 List scan_neighbor_indices(SEXP idx) {
-  if (!Rf_isMatrix(idx) || (TYPEOF(idx) != INTSXP && TYPEOF(idx) != REALSXP)) {
-    stop("idx must be an integer or double matrix");
-  }
-  if (TYPEOF(idx) == INTSXP) {
-    return scan_neighbor_rows(IntegerMatrix(idx));
-  }
-  return scan_neighbor_rows(NumericMatrix(idx));
+  return std::visit(
+      [](const auto &matrix) { return scan_neighbor_rows(matrix); },
+      quadra::neighbor_matrix(idx));
 }
 
 std::vector<quadra::detail::KQuery> prepare_k_queries(const IntegerVector &k,
@@ -99,27 +95,21 @@ std::vector<quadra::detail::KQuery> prepare_k_queries(const IntegerVector &k,
   return queries;
 }
 
-std::vector<std::size_t> copy_neighbor_indices(const NumericMatrix &idx,
-                                               std::size_t n_cols) {
-  const std::size_t n_obs = idx.nrow();
-  std::vector<std::size_t> copied(quadra::checked_matrix_size<std::size_t>(
-      n_obs, n_cols, "neighbor-index copy"));
+namespace {
 
-  for (std::size_t col = 0; col < n_cols; ++col) {
-    for (std::size_t row = 0; row < n_obs; ++row) {
-      copied[quadra::detail::matrix_offset(row, col, n_obs)] =
-          static_cast<std::size_t>(
-              quadra::checked_neighbor_index(idx(row, col), idx.nrow()));
-    }
+template <int RTYPE>
+void check_neighbor_indices(const Matrix<RTYPE> &idx, std::size_t n_cols) {
+  const auto n = idx.nrow();
+  const auto cells = static_cast<std::size_t>(n) * n_cols;
+  const auto *data = idx.begin();
+  for (std::size_t i = 0; i < cells; ++i) {
+    quadra::checked_neighbor_index(data[i], n);
   }
-  return copied;
 }
 
-// [[Rcpp::export(rng = false)]]
-IntegerMatrix neighbor_overlap_counts(const NumericMatrix &idx,
-                                      const NumericMatrix &ref_idx,
-                                      const IntegerVector &k,
-                                      double n_threads = 0) {
+template <int T, int U>
+IntegerMatrix overlap_counts(const Matrix<T> &idx, const Matrix<U> &ref_idx,
+                             const IntegerVector &k, double n_threads) {
   if (idx.nrow() != ref_idx.nrow()) {
     stop("idx and ref_idx must have the same number of rows");
   }
@@ -133,14 +123,29 @@ IntegerMatrix neighbor_overlap_counts(const NumericMatrix &idx,
   const auto cells = quadra::checked_matrix_size<int>(
       n_obs, queries.size(), "neighbor-overlap output");
 
-  const auto idx_cpp = copy_neighbor_indices(idx, max_k);
-  const auto ref_idx_cpp = copy_neighbor_indices(ref_idx, max_k);
+  // Validate on the R thread. Workers only read the materialized buffers
+  // and join before either matrix goes out of scope.
+  check_neighbor_indices(idx, max_k);
+  check_neighbor_indices(ref_idx, max_k);
 
   std::vector<int> counts(cells, 0);
-  quadra::detail::compute_overlap_counts(idx_cpp, ref_idx_cpp, n_obs, queries,
-                                         counts, thread_count);
+  quadra::detail::compute_overlap_counts(idx.begin(), ref_idx.begin(), n_obs,
+                                         queries, counts, thread_count);
 
   IntegerMatrix result(idx.nrow(), n_sizes);
   std::copy(counts.begin(), counts.end(), result.begin());
   return result;
+}
+
+} // namespace
+
+// [[Rcpp::export(rng = false)]]
+IntegerMatrix neighbor_overlap_counts(SEXP idx, SEXP ref_idx,
+                                      const IntegerVector &k,
+                                      double n_threads = 0) {
+  return std::visit(
+      [&](const auto &x, const auto &y) {
+        return overlap_counts(x, y, k, n_threads);
+      },
+      quadra::neighbor_matrix(idx), quadra::neighbor_matrix(ref_idx));
 }

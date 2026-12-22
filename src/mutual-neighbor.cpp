@@ -7,9 +7,9 @@
 #include "native-validation.h"
 
 // Graph preparation removes self-neighbors and checks for duplicates.
-// [[Rcpp::export(rng = false)]]
-Rcpp::IntegerVector mutual_neighbor_counts_cpp(const Rcpp::NumericMatrix &idx,
-                                               int k) {
+template <int RTYPE>
+Rcpp::IntegerVector mutual_neighbor_counts(const Rcpp::Matrix<RTYPE> &idx,
+                                           int k) {
   if (k == NA_INTEGER || k < 1 || k > idx.ncol()) {
     Rcpp::stop(
         "k must be positive and no larger than the number of columns in idx");
@@ -63,4 +63,11 @@ Rcpp::IntegerVector mutual_neighbor_counts_cpp(const Rcpp::NumericMatrix &idx,
     counts[i] = count;
   }
   return counts;
+}
+
+// [[Rcpp::export(rng = false)]]
+Rcpp::IntegerVector mutual_neighbor_counts_cpp(SEXP idx, int k) {
+  return std::visit(
+      [k](const auto &matrix) { return mutual_neighbor_counts(matrix, k); },
+      quadra::neighbor_matrix(idx));
 }

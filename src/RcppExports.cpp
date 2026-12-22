@@ -11,11 +11,11 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // mutual_neighbor_counts_cpp
-Rcpp::IntegerVector mutual_neighbor_counts_cpp(const Rcpp::NumericMatrix& idx, int k);
+Rcpp::IntegerVector mutual_neighbor_counts_cpp(SEXP idx, int k);
 RcppExport SEXP _quadra_mutual_neighbor_counts_cpp(SEXP idxSEXP, SEXP kSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::traits::input_parameter< const Rcpp::NumericMatrix& >::type idx(idxSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type idx(idxSEXP);
     Rcpp::traits::input_parameter< int >::type k(kSEXP);
     rcpp_result_gen = Rcpp::wrap(mutual_neighbor_counts_cpp(idx, k));
     return rcpp_result_gen;
@@ -32,12 +32,12 @@ BEGIN_RCPP
 END_RCPP
 }
 // neighbor_overlap_counts
-IntegerMatrix neighbor_overlap_counts(const NumericMatrix& idx, const NumericMatrix& ref_idx, const IntegerVector& k, double n_threads);
+IntegerMatrix neighbor_overlap_counts(SEXP idx, SEXP ref_idx, const IntegerVector& k, double n_threads);
 RcppExport SEXP _quadra_neighbor_overlap_counts(SEXP idxSEXP, SEXP ref_idxSEXP, SEXP kSEXP, SEXP n_threadsSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type idx(idxSEXP);
-    Rcpp::traits::input_parameter< const NumericMatrix& >::type ref_idx(ref_idxSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type idx(idxSEXP);
+    Rcpp::traits::input_parameter< SEXP >::type ref_idx(ref_idxSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type k(kSEXP);
     Rcpp::traits::input_parameter< double >::type n_threads(n_threadsSEXP);
     rcpp_result_gen = Rcpp::wrap(neighbor_overlap_counts(idx, ref_idx, k, n_threads));

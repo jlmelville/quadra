@@ -8,9 +8,9 @@ test_that("the native graph scanner rejects empty dimensions", {
   }
 })
 
-test_that("copied neighbor indices are safe to use as offsets", {
-  idx <- matrix(c(2, 1), ncol = 1)
-  for (value in c(NA_real_, NaN, Inf, 0, 1.5, 3)) {
+test_that("native graph counts check both index types before using offsets", {
+  idx <- matrix(c(2L, 1L), ncol = 1)
+  for (value in list(NA_integer_, 0L, 3L, NA_real_, NaN, Inf, 0, 1.5, 3)) {
     bad <- idx
     bad[1, 1] <- value
     expect_error(neighbor_overlap_counts(idx, bad, 1L), "neighbor indices")

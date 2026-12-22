@@ -1066,6 +1066,20 @@ test_that("explicit initial graphs keep their search width", {
   }
 })
 
+test_that("overlap preserves mixed graph storage and ordered cutoffs", {
+  x <- list(idx = rbind(c(2L, 3L), c(3L, 4L), c(4L, 1L), c(1L, 2L)))
+  y <- list(idx = rbind(c(2, 4), c(4, 3), c(4, 1), c(2, 3)))
+  result <- nn_preservation(x, y, k = c(2, 1), ret_extra = TRUE)
+  expect_identical(result$nn_in, x)
+  expect_identical(result$nn_out, y)
+  expect_identical(result$nnpv$nnp2, c(0.5, 1, 1, 0.5))
+  expect_identical(result$nnpv$nnp1, c(1, 0, 1, 0))
+  expect_identical(
+    nn_preservation(y, x, k = c(2, 1), n_threads = 2),
+    result$nnp
+  )
+})
+
 test_that("self-free graphs keep metadata and validate beyond the scored prefix", {
   idx <- rbind(c(2L, 3L), c(3L, 1L), c(1L, 2L))
   graph <- list(

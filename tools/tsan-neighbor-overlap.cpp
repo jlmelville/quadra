@@ -11,13 +11,13 @@ using quadra::detail::compute_overlap_counts;
 using quadra::detail::KQuery;
 using quadra::detail::matrix_offset;
 
-bool overlap_counts_match(std::size_t n_threads,
-                          const std::vector<std::size_t> &idx,
-                          const std::vector<std::size_t> &ref_idx,
-                          std::size_t n_obs, const std::vector<KQuery> &queries,
+bool overlap_counts_match(std::size_t n_threads, const std::vector<int> &idx,
+                          const std::vector<double> &ref_idx, std::size_t n_obs,
+                          const std::vector<KQuery> &queries,
                           const std::vector<int> &expected) {
   std::vector<int> actual(n_obs * queries.size(), 0);
-  compute_overlap_counts(idx, ref_idx, n_obs, queries, actual, n_threads);
+  compute_overlap_counts(idx.data(), ref_idx.data(), n_obs, queries, actual,
+                         n_threads);
   return actual == expected;
 }
 
@@ -29,17 +29,20 @@ int main() try {
 
   // Queries remain sorted by k while output columns deliberately do not.
   const std::vector<KQuery> queries{{8, 2}, {16, 0}, {32, 1}};
-  std::vector<std::size_t> idx(n_obs * n_cols);
-  std::vector<std::size_t> ref_idx(n_obs * n_cols);
+  std::vector<int> idx(n_obs * n_cols);
+  std::vector<double> ref_idx(n_obs * n_cols);
   for (std::size_t col = 0; col < n_cols; ++col) {
     for (std::size_t row = 0; row < n_obs; ++row) {
-      idx[matrix_offset(row, col, n_obs)] = ((row + col + 1) % n_obs) + 1;
-      ref_idx[matrix_offset(row, col, n_obs)] = ((row + col + 5) % n_obs) + 1;
+      idx[matrix_offset(row, col, n_obs)] =
+          static_cast<int>(((row + col + 1) % n_obs) + 1);
+      ref_idx[matrix_offset(row, col, n_obs)] =
+          static_cast<double>(((row + col + 5) % n_obs) + 1);
     }
   }
 
   std::vector<int> expected(n_obs * queries.size(), 0);
-  compute_overlap_counts(idx, ref_idx, n_obs, queries, expected, 1);
+  compute_overlap_counts(idx.data(), ref_idx.data(), n_obs, queries, expected,
+                         1);
   for (std::size_t row = 0; row < n_obs; ++row) {
     if (expected[matrix_offset(row, 0, n_obs)] != 12 ||
         expected[matrix_offset(row, 1, n_obs)] != 28 ||
