@@ -1,5 +1,7 @@
-# quadra (development version)
+# quadra 0.4.2.9000
 
+* `trustworthiness()`, `continuity()`, `rnx_curve()` and `rnx_auc()` run faster
+  on dense distance matrices. Ties still follow column order.
 * `nbr_pres()` now finds the neighborhood cutoff without fully sorting each
   row of distances. It still includes all neighbors tied at the cutoff and
   caps each score at one.

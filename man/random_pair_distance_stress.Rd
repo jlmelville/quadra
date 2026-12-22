@@ -33,7 +33,8 @@ observations as \code{Xin}.}
 \item{metric_out}{Distance metric for \code{Xout}. See \code{metric_in} for
 details.}
 
-\item{range_scale}{Whether to scale each sampled distance vector to \verb{[0, 1]}.}
+\item{range_scale}{Whether to scale each distance vector to \verb{[0, 1]} using
+its own minimum and maximum. Set to \code{FALSE} to keep the original scale.}
 
 \item{is_transposed}{Whether observations are stored in columns rather than
 rows.}
@@ -52,7 +53,8 @@ The stress, or a list with \code{stress}, \code{pairs}, \code{distance_in}, and
 }
 \description{
 Returns the root mean squared difference between matched sampled input and
-output distances. Each distance vector is scaled to \verb{[0, 1]} by default.
+output distances. By default, both spaces use squared Euclidean distances
+and each distance vector is scaled separately to \verb{[0, 1]}.
 }
 \details{
 \code{Xin} and \code{metric_in} define the reference geometry. Supply \code{pairs} to reuse
@@ -62,6 +64,15 @@ With \code{range_scale = TRUE}, constant distance vectors scale to zero.
 Inspect raw distances with \code{ret_extra = TRUE} when collapse or absolute scale
 is a concern.
 }
+\section{Choosing distances}{
+
+For ordinary Euclidean distances, set \code{metric_in = "euclidean"} and
+\code{metric_out = "euclidean"}. These are the defaults in
+\code{\link[=random_pair_distance_band_profile]{random_pair_distance_band_profile()}}. Use the same \code{pairs} when comparing
+the two choices. Squaring changes the relative sizes of distances and
+preserves their order in exact arithmetic. Rounding can change ties.
+}
+
 \section{Numerical failures}{
 
 A nonfinite computed distance causes an error, even with finite coordinates.
@@ -88,7 +99,13 @@ unordered pair makes both the pair count and distance work quadratic.
 \examples{
 iris_x <- iris[, -5]
 iris_pca2 <- stats::prcomp(iris_x, rank. = 2, scale = FALSE, retx = TRUE)$x
-random_pair_distance_stress(iris_x, iris_pca2)
+set.seed(42)
+pairs <- sample_pairs(nrow(iris_x), n_pairs = 1000)
+random_pair_distance_stress(iris_x, iris_pca2, pairs = pairs)
+random_pair_distance_stress(
+  iris_x, iris_pca2, pairs = pairs,
+  metric_in = "euclidean", metric_out = "euclidean"
+)
 }
 \references{
 The approximate stress calculation in

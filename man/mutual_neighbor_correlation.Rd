@@ -139,10 +139,11 @@ at smaller sizes.
 
 For large datasets, check a sample of queries against all candidates
 with brute force. The \href{https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#spot-check-the-pixel-neighbor-search}{MNIST example}
-shows how to check recall. To compare several embeddings, save the input
-graph with \code{ret_extra = TRUE} and reuse it for each fit. The returned
-graph stores \code{max(k)} indices per observation and the same number of
-distances when available.
+shows how to check recall. Parallel neighbor descent can return different
+graphs even with the same seed and thread count. To compare several
+embeddings, save the input graph with \code{ret_extra = TRUE} and reuse it for
+each fit. The returned graph stores \code{max(k)} indices per observation and
+the same number of distances when available.
 }
 
 \section{Cosine and correlation distances}{

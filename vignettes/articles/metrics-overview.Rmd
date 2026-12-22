@@ -257,9 +257,11 @@ accept the sparse inputs supported by `rnndescent`.
 `nbr_pres()` includes boundary ties, exact-rank metrics break ties by column
 order, and supplied-graph metrics use their stored order.
 
-Euclidean and squared Euclidean induce the same ordering but different
-magnitudes. This distinction affects Pearson correlation, EMD, stress, and
-local-scale summaries, but not neighbor, triplet, or Spearman ordering.
+Pair correlation, EMD and stress default to squared Euclidean distances in both spaces.
+The distance-band profile defaults to ordinary Euclidean distances. Squaring changes
+magnitudes, which can change Pearson correlation, EMD, stress and local-scale summaries.
+It preserves distance order in exact arithmetic. Rounding can change ties and affect
+neighbor selection, triplet accuracy or Spearman correlation.
 
 ## Label Retrieval
 

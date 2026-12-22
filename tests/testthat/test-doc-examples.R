@@ -57,3 +57,28 @@ test_that("metric examples run and the Iris scores match the README", {
     c("trustworthiness5", "trustworthiness15")
   )
 })
+
+test_that("the README compares both PCA maps on the same Iris samples", {
+  iris_x <- as.matrix(iris[, -5])
+  iris_pca <- stats::prcomp(iris_x, rank. = 2)$x
+  iris_scaled <- stats::prcomp(iris_x, scale. = TRUE, rank. = 2)$x
+  set.seed(42)
+  triplets <- sample_triplets(nrow(iris_x), n_triplets = 10)
+  pairs <- sample_pairs(nrow(iris_x), n_pairs = 1000)
+
+  score_map <- function(map) {
+    c(
+      nn_preservation(iris_x, map, k = 5, nn_method_in = "brute"),
+      triplet = random_triplet_accuracy(iris_x, map, triplets = triplets),
+      stress = random_pair_distance_stress(iris_x, map, pairs = pairs)
+    )
+  }
+  scores <- rbind(
+    pca = score_map(iris_pca),
+    scaled_pca = score_map(iris_scaled)
+  )
+
+  expect_gt(scores["pca", "nnp5"], scores["scaled_pca", "nnp5"])
+  expect_gt(scores["pca", "triplet"], scores["scaled_pca", "triplet"])
+  expect_lt(scores["pca", "stress"], scores["scaled_pca", "stress"])
+})

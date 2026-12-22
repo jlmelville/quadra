@@ -31,8 +31,9 @@ sample_pairs <- function(n_obs, n_pairs = 1000) {
 #' Random Pair Distance Correlation
 #'
 #' Correlates distances for sampled pairs of observations in `Xin` and `Xout`.
-#' Pearson correlation measures linear association; Spearman correlation
-#' measures rank association.
+#' Both spaces use squared Euclidean distances by default. Pearson correlation
+#' measures their linear association. Use `method = "spearman"` to compare
+#' their ranks.
 #'
 #' `Xin` and `metric_in` define the reference geometry. Supply `pairs` to reuse
 #' exact comparisons, or reset the R seed and keep `n_threads` fixed.
@@ -42,6 +43,12 @@ sample_pairs <- function(n_obs, n_pairs = 1000) {
 #' sample size. Distance calculations and stored distances scale with the
 #' number of sampled pairs. Reuse `pairs` across embeddings. Supplying every
 #' unordered pair makes both the pair count and distance work quadratic.
+#' @section Choosing distances:
+#' For ordinary Euclidean distances, set `metric_in = "euclidean"` and
+#' `metric_out = "euclidean"`. These are the defaults in
+#' [random_pair_distance_band_profile()]. Use the same `pairs` when comparing
+#' the two choices. Squaring changes the relative sizes of distances and
+#' preserves their order in exact arithmetic. Rounding can change ties.
 #' @section Numerical failures:
 #' A nonfinite computed distance causes an error, even with finite coordinates.
 #' Finite distances alone do not guarantee accuracy at extreme coordinate scales.
@@ -119,17 +126,18 @@ random_pair_distance_correlation <- function(
 
 #' Earth Mover's Distance Between Random-Pair Distances
 #'
-#' Compares the empirical distributions of sampled input and output distances
-#' using Earth Mover's Distance. Each distance vector is scaled to `[0, 1]` by
-#' default.
+#' Compares the distributions of sampled input and output distances using
+#' Earth Mover's Distance. By default, both spaces use squared Euclidean
+#' distances and each distance vector is scaled separately to `[0, 1]`.
 #'
-#' EMD compares marginal distributions, not corresponding pairs. `Xin` and
-#' `metric_in` define the reference geometry. Supply `pairs` to reuse exact
-#' comparisons, or reset the R seed and keep `n_threads` fixed.
+#' EMD compares the two sorted distance vectors, so swapping distances between
+#' pairs leaves the score unchanged. Supply `pairs` to reuse exact comparisons,
+#' or reset the R seed and keep `n_threads` fixed.
 #'
 #' Constant distance vectors scale to zero. Inspect raw distances with
 #' `ret_extra = TRUE` when collapse or absolute scale is a concern.
 #'
+#' @inheritSection random_pair_distance_correlation Choosing distances
 #' @inheritSection random_pair_distance_correlation Numerical failures
 #' @inheritSection nn_preservation Cosine and correlation distances
 #' @inheritSection random_pair_distance_correlation Scaling
@@ -143,7 +151,8 @@ random_pair_distance_correlation <- function(
 #'   `"correlation"` (1 minus the Pearson correlation), or `"hamming"`.
 #' @param metric_out Distance metric for `Xout`. See `metric_in` for
 #'   details.
-#' @param range_scale Whether to scale each distance vector to `[0, 1]`.
+#' @param range_scale Whether to scale each distance vector to `[0, 1]` using
+#'   its own minimum and maximum. Set to `FALSE` to keep the original scale.
 #' @param is_transposed Whether observations are stored in columns rather than
 #'   rows.
 #' @param n_threads Maximum number of threads to use. `0` or `1` runs
@@ -217,19 +226,20 @@ emd <- function(x, y) {
 #' Random Pair Distance Stress
 #'
 #' Returns the root mean squared difference between matched sampled input and
-#' output distances. Each distance vector is scaled to `[0, 1]` by default.
+#' output distances. By default, both spaces use squared Euclidean distances
+#' and each distance vector is scaled separately to `[0, 1]`.
 #'
 #' `Xin` and `metric_in` define the reference geometry. Supply `pairs` to reuse
 #' exact comparisons, or reset the R seed and keep `n_threads` fixed.
 #'
 #' @inheritParams random_pair_distance_emd
+#' @inheritSection random_pair_distance_correlation Choosing distances
 #' @inheritSection random_pair_distance_correlation Numerical failures
 #' @inheritSection nn_preservation Cosine and correlation distances
 #' @inheritSection random_pair_distance_correlation Scaling
 #' @details With `range_scale = TRUE`, constant distance vectors scale to zero.
 #'   Inspect raw distances with `ret_extra = TRUE` when collapse or absolute scale
 #'   is a concern.
-#' @param range_scale Whether to scale each sampled distance vector to `[0, 1]`.
 #' @return The stress, or a list with `stress`, `pairs`, `distance_in`, and
 #'   `distance_out` when `ret_extra = TRUE`.
 #' @references The approximate stress calculation in
@@ -242,7 +252,13 @@ emd <- function(x, y) {
 #' @examples
 #' iris_x <- iris[, -5]
 #' iris_pca2 <- stats::prcomp(iris_x, rank. = 2, scale = FALSE, retx = TRUE)$x
-#' random_pair_distance_stress(iris_x, iris_pca2)
+#' set.seed(42)
+#' pairs <- sample_pairs(nrow(iris_x), n_pairs = 1000)
+#' random_pair_distance_stress(iris_x, iris_pca2, pairs = pairs)
+#' random_pair_distance_stress(
+#'   iris_x, iris_pca2, pairs = pairs,
+#'   metric_in = "euclidean", metric_out = "euclidean"
+#' )
 #' @export
 random_pair_distance_stress <- function(
   Xin,

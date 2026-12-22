@@ -52,8 +52,9 @@ The correlation, or a list with \code{correlation}, \code{pairs},
 }
 \description{
 Correlates distances for sampled pairs of observations in \code{Xin} and \code{Xout}.
-Pearson correlation measures linear association; Spearman correlation
-measures rank association.
+Both spaces use squared Euclidean distances by default. Pearson correlation
+measures their linear association. Use \code{method = "spearman"} to compare
+their ranks.
 }
 \details{
 \code{Xin} and \code{metric_in} define the reference geometry. Supply \code{pairs} to reuse
@@ -65,6 +66,15 @@ For large datasets, use the full coordinates and set \code{n_pairs} to a total
 sample size. Distance calculations and stored distances scale with the
 number of sampled pairs. Reuse \code{pairs} across embeddings. Supplying every
 unordered pair makes both the pair count and distance work quadratic.
+}
+
+\section{Choosing distances}{
+
+For ordinary Euclidean distances, set \code{metric_in = "euclidean"} and
+\code{metric_out = "euclidean"}. These are the defaults in
+\code{\link[=random_pair_distance_band_profile]{random_pair_distance_band_profile()}}. Use the same \code{pairs} when comparing
+the two choices. Squaring changes the relative sizes of distances and
+preserves their order in exact arithmetic. Rounding can change ties.
 }
 
 \section{Numerical failures}{

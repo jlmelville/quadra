@@ -46,6 +46,34 @@ Here `nnp5` is 0.64. On average, the PCA plot keeps just over three of each flow
 neighbors. Five neighbors chosen at random from the other 149 flowers would give an expected score
 of about 0.034. Widen the neighborhood to 15 flowers and the fraction retained rises to about 0.80.
 
+## Compare two maps
+
+Does scaling each column to unit variance before PCA help? Keep the original measurements as
+the reference for both maps. Draw the triplets and pairs once so both maps get the same
+comparisons. Here we sample ten triplets per flower and 1,000 pairs in total.
+
+```R
+iris_scaled <- stats::prcomp(iris_x, scale. = TRUE, rank. = 2)$x
+set.seed(42)
+triplets <- sample_triplets(nrow(iris_x), n_triplets = 10)
+pairs <- sample_pairs(nrow(iris_x), n_pairs = 1000)
+
+score_map <- function(map) {
+  c(
+    nn_preservation(iris_x, map, k = 5, nn_method_in = "brute"),
+    triplet = random_triplet_accuracy(iris_x, map, triplets = triplets),
+    stress = random_pair_distance_stress(iris_x, map, pairs = pairs)
+  )
+}
+rbind(pca = score_map(iris_pca), scaled_pca = score_map(iris_scaled))
+```
+
+Higher `nnp5` means more neighbors retained. Higher triplet accuracy means the map more often
+preserves which of two flowers is closer to a third. Lower stress means the matched distances
+agree more closely. Here stress uses squared Euclidean distances, scaled separately to the
+range 0 to 1 in each space. With this reference and these samples, unscaled PCA does better
+on all three measures.
+
 ## Learn More
 
 The [metric overview](https://jlmelville.github.io/quadra/articles/metrics-overview.html) helps

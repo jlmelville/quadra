@@ -33,7 +33,8 @@ observations as \code{Xin}.}
 \item{metric_out}{Distance metric for \code{Xout}. See \code{metric_in} for
 details.}
 
-\item{range_scale}{Whether to scale each distance vector to \verb{[0, 1]}.}
+\item{range_scale}{Whether to scale each distance vector to \verb{[0, 1]} using
+its own minimum and maximum. Set to \code{FALSE} to keep the original scale.}
 
 \item{is_transposed}{Whether observations are stored in columns rather than
 rows.}
@@ -51,18 +52,27 @@ The EMD, or a list with \code{emd}, \code{pairs}, \code{distance_in}, and
 \code{distance_out} when \code{ret_extra = TRUE}.
 }
 \description{
-Compares the empirical distributions of sampled input and output distances
-using Earth Mover's Distance. Each distance vector is scaled to \verb{[0, 1]} by
-default.
+Compares the distributions of sampled input and output distances using
+Earth Mover's Distance. By default, both spaces use squared Euclidean
+distances and each distance vector is scaled separately to \verb{[0, 1]}.
 }
 \details{
-EMD compares marginal distributions, not corresponding pairs. \code{Xin} and
-\code{metric_in} define the reference geometry. Supply \code{pairs} to reuse exact
-comparisons, or reset the R seed and keep \code{n_threads} fixed.
+EMD compares the two sorted distance vectors, so swapping distances between
+pairs leaves the score unchanged. Supply \code{pairs} to reuse exact comparisons,
+or reset the R seed and keep \code{n_threads} fixed.
 
 Constant distance vectors scale to zero. Inspect raw distances with
 \code{ret_extra = TRUE} when collapse or absolute scale is a concern.
 }
+\section{Choosing distances}{
+
+For ordinary Euclidean distances, set \code{metric_in = "euclidean"} and
+\code{metric_out = "euclidean"}. These are the defaults in
+\code{\link[=random_pair_distance_band_profile]{random_pair_distance_band_profile()}}. Use the same \code{pairs} when comparing
+the two choices. Squaring changes the relative sizes of distances and
+preserves their order in exact arithmetic. Rounding can change ties.
+}
+
 \section{Numerical failures}{
 
 A nonfinite computed distance causes an error, even with finite coordinates.
