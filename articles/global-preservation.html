@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -204,9 +204,13 @@ correlation between matched input and output distances by default. Set
 <code>method = "spearman"</code> to compare their ranks. <a href="https://doi.org/10.1038/nbt.4314" class="external-link">Becht and colleagues</a>
 compared distances when evaluating UMAP. The sampled Spearman comparison
 draws on <a href="https://github.com/jlmelville/drnb" class="external-link">drnb</a>.</p>
-<p>Euclidean and squared Euclidean have the same ordering, so their
-Spearman interpretation is equivalent. Squaring changes magnitudes and
-can change the default Pearson result.</p>
+<p>Correlation, EMD and stress all use squared Euclidean distances in
+both spaces by default. For ordinary Euclidean distances, set
+<code>metric_in = "euclidean"</code> and
+<code>metric_out = "euclidean"</code>. Keep the same <code>pairs</code>
+when you compare the two choices. Squaring distances can change Pearson
+correlation. Spearman correlation stays the same if the ranks and ties
+stay the same.</p>
 </div>
 <div class="section level2">
 <h2 id="earth-movers-distance">Earth-Mover’s Distance<a class="anchor" aria-label="anchor" href="#earth-movers-distance"></a>
@@ -217,11 +221,10 @@ Wasserstein). <a href="https://doi.org/10.1016/j.celrep.2020.107576" class="exte
 compared distance distributions in their evaluation of single-cell
 embeddings. Quadra estimates them from sampled pairs. Their <a href="https://github.com/KenLauLab/DR-structure-preservation" class="external-link">implementation</a>
 is available.</p>
-<p>EMD compares marginal distributions rather than pairwise
-correspondence.</p>
-<p>EMD and stress below are magnitude statistics. Squared Euclidean can
-change both results relative to Euclidean distance, even when each
-sampled distance vector is range-scaled.</p>
+<p>EMD compares the sorted distances, so changing which pair has which
+distance leaves EMD unchanged. By default, EMD and stress scale each
+distance vector to <code>[0, 1]</code> using its own minimum and
+maximum. Squaring the distances can still change both scores.</p>
 </div>
 <div class="section level2">
 <h2 id="random-pair-distance-stress">Random Pair Distance Stress<a class="anchor" aria-label="anchor" href="#random-pair-distance-stress"></a>

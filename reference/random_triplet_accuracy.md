@@ -144,5 +144,5 @@ for other global preservation measures.
 iris_x <- iris[, -5]
 iris_pca2 <- stats::prcomp(iris_x, rank. = 2, scale = FALSE, retx = TRUE)$x
 random_triplet_accuracy(iris_x, iris_pca2)
-#> [1] 0.98
+#> [1] 0.9786667
 ```

@@ -1,7 +1,13 @@
 # Changelog
 
-## quadra (development version)
+## quadra 0.4.2.9000
 
+- [`trustworthiness()`](https://jlmelville.github.io/quadra/reference/trustworthiness.md),
+  [`continuity()`](https://jlmelville.github.io/quadra/reference/trustworthiness.md),
+  [`rnx_curve()`](https://jlmelville.github.io/quadra/reference/rnx_curve.md)
+  and
+  [`rnx_auc()`](https://jlmelville.github.io/quadra/reference/rnx_auc.md)
+  run faster on dense distance matrices. Ties still follow column order.
 - [`nbr_pres()`](https://jlmelville.github.io/quadra/reference/nbr_pres.md)
   now finds the neighborhood cutoff without fully sorting each row of
   distances. It still includes all neighbors tied at the cutoff and caps

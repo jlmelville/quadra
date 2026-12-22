@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -450,10 +450,12 @@ metrics accept the sparse inputs supported by
 <p><code><a href="../reference/nbr_pres.html">nbr_pres()</a></code> includes boundary ties, exact-rank metrics
 break ties by column order, and supplied-graph metrics use their stored
 order.</p>
-<p>Euclidean and squared Euclidean induce the same ordering but
-different magnitudes. This distinction affects Pearson correlation, EMD,
-stress, and local-scale summaries, but not neighbor, triplet, or
-Spearman ordering.</p>
+<p>Pair correlation, EMD and stress default to squared Euclidean
+distances in both spaces. The distance-band profile defaults to ordinary
+Euclidean distances. Squaring changes magnitudes, which can change
+Pearson correlation, EMD, stress and local-scale summaries. It preserves
+distance order in exact arithmetic. Rounding can change ties and affect
+neighbor selection, triplet accuracy or Spearman correlation.</p>
 </div>
 <div class="section level2">
 <h2 id="label-retrieval">Label Retrieval<a class="anchor" aria-label="anchor" href="#label-retrieval"></a>

@@ -363,9 +363,9 @@ embedding. Set `statistic = "mean"` to use the mean distance to the
 first `k` neighbors, or `log = TRUE` to compare log radii when all
 selected radii are positive.
 
-With exact neighbors, squared Euclidean preserves the default Spearman
-ordering of `k`th-neighbor radii. It can still change Pearson
-correlations, mean-neighbor summaries, or approximate-search results.
+With the same neighbors, squaring the `k`th-neighbor radii preserves
+their Spearman correlation unless rounding changes ties. It can change
+Pearson correlations and mean-neighbor summaries.
 
 If you already have nearest-neighbor graphs with distance matrices, you
 can reuse them:
@@ -663,6 +663,10 @@ difference between two maps the bound doubles to 0.04. Add the fraction
 missed in each output graph if those searches are approximate too. For a
 close call, compare the maps directly on the same queries with exact
 neighbors.
+
+Parallel neighbor descent can return different graphs even with the same
+seed and thread count. To compare maps on the same neighbors, save the
+input graph with `ret_extra = TRUE` and reuse `nn_in` for each map.
 
 Even brute force in
 [rnndescent](https://github.com/jlmelville/rnndescent) uses single

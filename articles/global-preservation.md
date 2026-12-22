@@ -121,9 +121,12 @@ colleagues](https://doi.org/10.1038/nbt.4314) compared distances when
 evaluating UMAP. The sampled Spearman comparison draws on
 [drnb](https://github.com/jlmelville/drnb).
 
-Euclidean and squared Euclidean have the same ordering, so their
-Spearman interpretation is equivalent. Squaring changes magnitudes and
-can change the default Pearson result.
+Correlation, EMD and stress all use squared Euclidean distances in both
+spaces by default. For ordinary Euclidean distances, set
+`metric_in = "euclidean"` and `metric_out = "euclidean"`. Keep the same
+`pairs` when you compare the two choices. Squaring distances can change
+Pearson correlation. Spearman correlation stays the same if the ranks
+and ties stay the same.
 
 ## Earth-Mover’s Distance
 
@@ -136,11 +139,10 @@ estimates them from sampled pairs. Their
 [implementation](https://github.com/KenLauLab/DR-structure-preservation)
 is available.
 
-EMD compares marginal distributions rather than pairwise correspondence.
-
-EMD and stress below are magnitude statistics. Squared Euclidean can
-change both results relative to Euclidean distance, even when each
-sampled distance vector is range-scaled.
+EMD compares the sorted distances, so changing which pair has which
+distance leaves EMD unchanged. By default, EMD and stress scale each
+distance vector to `[0, 1]` using its own minimum and maximum. Squaring
+the distances can still change both scores.
 
 ## Random Pair Distance Stress
 

@@ -1,8 +1,9 @@
 # Random Pair Distance Correlation
 
 Correlates distances for sampled pairs of observations in `Xin` and
-`Xout`. Pearson correlation measures linear association; Spearman
-correlation measures rank association.
+`Xout`. Both spaces use squared Euclidean distances by default. Pearson
+correlation measures their linear association. Use `method = "spearman"`
+to compare their ranks.
 
 ## Usage
 
@@ -85,6 +86,15 @@ total sample size. Distance calculations and stored distances scale with
 the number of sampled pairs. Reuse `pairs` across embeddings. Supplying
 every unordered pair makes both the pair count and distance work
 quadratic.
+
+## Choosing distances
+
+For ordinary Euclidean distances, set `metric_in = "euclidean"` and
+`metric_out = "euclidean"`. These are the defaults in
+[`random_pair_distance_band_profile()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_band_profile.md).
+Use the same `pairs` when comparing the two choices. Squaring changes
+the relative sizes of distances and preserves their order in exact
+arithmetic. Rounding can change ties.
 
 ## Numerical failures
 

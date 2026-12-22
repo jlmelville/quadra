@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -373,10 +373,9 @@ output embedding. Set <code>statistic = "mean"</code> to use the mean
 distance to the first <code>k</code> neighbors, or
 <code>log = TRUE</code> to compare log radii when all selected radii are
 positive.</p>
-<p>With exact neighbors, squared Euclidean preserves the default
-Spearman ordering of <code>k</code>th-neighbor radii. It can still
-change Pearson correlations, mean-neighbor summaries, or
-approximate-search results.</p>
+<p>With the same neighbors, squaring the <code>k</code>th-neighbor radii
+preserves their Spearman correlation unless rounding changes ties. It
+can change Pearson correlations and mean-neighbor summaries.</p>
 <p>If you already have nearest-neighbor graphs with distance matrices,
 you can reuse them:</p>
 <div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
@@ -627,6 +626,10 @@ between two maps the bound doubles to 0.04. Add the fraction missed in
 each output graph if those searches are approximate too. For a close
 call, compare the maps directly on the same queries with exact
 neighbors.</p>
+<p>Parallel neighbor descent can return different graphs even with the
+same seed and thread count. To compare maps on the same neighbors, save
+the input graph with <code>ret_extra = TRUE</code> and reuse
+<code>nn_in</code> for each map.</p>
 <p>Even brute force in <a href="https://github.com/jlmelville/rnndescent" class="external-link">rnndescent</a> uses
 single precision. If your dense Euclidean coordinates have a large
 common offset, nearby points can round to the same location. Center each

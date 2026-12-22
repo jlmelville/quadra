@@ -23,7 +23,7 @@
 
     <a class="navbar-brand me-2" href="index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -85,6 +85,26 @@
 <span>  nn_method_in <span class="op">=</span> <span class="st">"brute"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Here <code>nnp5</code> is 0.64. On average, the PCA plot keeps just over three of each flower’s five nearest neighbors. Five neighbors chosen at random from the other 149 flowers would give an expected score of about 0.034. Widen the neighborhood to 15 flowers and the fraction retained rises to about 0.80.</p>
+</div>
+<div class="section level2">
+<h2 id="compare-two-maps">Compare two maps<a class="anchor" aria-label="anchor" href="#compare-two-maps"></a>
+</h2>
+<p>Does scaling each column to unit variance before PCA help? Keep the original measurements as the reference for both maps. Draw the triplets and pairs once so both maps get the same comparisons. Here we sample ten triplets per flower and 1,000 pairs in total.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">iris_scaled</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">prcomp</a></span><span class="op">(</span><span class="va">iris_x</span>, scale. <span class="op">=</span> <span class="cn">TRUE</span>, rank. <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">$</span><span class="va">x</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span><span class="va">triplets</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sample_triplets.html">sample_triplets</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">iris_x</span><span class="op">)</span>, n_triplets <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/sample_pairs.html">sample_pairs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">iris_x</span><span class="op">)</span>, n_pairs <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">score_map</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">map</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="reference/nn_preservation.html">nn_preservation</a></span><span class="op">(</span><span class="va">iris_x</span>, <span class="va">map</span>, k <span class="op">=</span> <span class="fl">5</span>, nn_method_in <span class="op">=</span> <span class="st">"brute"</span><span class="op">)</span>,</span>
+<span>    triplet <span class="op">=</span> <span class="fu"><a href="reference/random_triplet_accuracy.html">random_triplet_accuracy</a></span><span class="op">(</span><span class="va">iris_x</span>, <span class="va">map</span>, triplets <span class="op">=</span> <span class="va">triplets</span><span class="op">)</span>,</span>
+<span>    stress <span class="op">=</span> <span class="fu"><a href="reference/random_pair_distance_stress.html">random_pair_distance_stress</a></span><span class="op">(</span><span class="va">iris_x</span>, <span class="va">map</span>, pairs <span class="op">=</span> <span class="va">pairs</span><span class="op">)</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>pca <span class="op">=</span> <span class="fu">score_map</span><span class="op">(</span><span class="va">iris_pca</span><span class="op">)</span>, scaled_pca <span class="op">=</span> <span class="fu">score_map</span><span class="op">(</span><span class="va">iris_scaled</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>Higher <code>nnp5</code> means more neighbors retained. Higher triplet accuracy means the map more often preserves which of two flowers is closer to a third. Lower stress means the matched distances agree more closely. Here stress uses squared Euclidean distances, scaled separately to the range 0 to 1 in each space. With this reference and these samples, unscaled PCA does better on all three measures.</p>
 </div>
 <div class="section level2">
 <h2 id="learn-more">Learn More<a class="anchor" aria-label="anchor" href="#learn-more"></a>
