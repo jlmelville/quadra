@@ -12,3 +12,6 @@ updates:
       r-hub:
         patterns:
           - "r-hub/actions/*"
+      r-lib:
+        patterns:
+          - "r-lib/actions/*"
