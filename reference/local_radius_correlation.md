@@ -179,6 +179,10 @@ selected local radius values must be positive, so duplicate points that
 produce zero local radii should be handled before requesting a log-scale
 comparison.
 
+With cosine or correlation distance, rounding can make some zero radii
+positive and produce a correlation even when all radii should be zero.
+Use `ret_extra = TRUE` to inspect `scale_in` and `scale_out`.
+
 ## Scaling
 
 Brute force compares all pairs. Approximate search works with a graph
@@ -194,6 +198,14 @@ shows how to check recall. To compare several embeddings, save the input
 graph with `ret_extra = TRUE` and reuse it for each fit. The returned
 graph stores `max(k)` indices per observation and the same number of
 distances when available.
+
+## Cosine and correlation distances
+
+For a nonzero row `x`, the cosine distance from `x` to `2 * x` is zero.
+For a nonconstant row `x`, the correlation distance from `x` to `x + 1`
+is zero. Rounding can give either pair a small positive distance. A
+genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
 
 ## References
 

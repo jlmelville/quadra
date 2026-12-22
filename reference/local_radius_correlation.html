@@ -215,6 +215,9 @@ magnitudes used by this metric, so its result can differ from Euclidean.</p>
 the corresponding result is <code>NA_real_</code>. If <code>log = TRUE</code>, all selected local
 radius values must be positive, so duplicate points that produce zero local
 radii should be handled before requesting a log-scale comparison.</p>
+<p>With cosine or correlation distance, rounding can make some zero radii
+positive and produce a correlation even when all radii should be zero.
+Use <code>ret_extra = TRUE</code> to inspect <code>scale_in</code> and <code>scale_out</code>.</p>
     </div>
     <div class="section level2">
     <h2 id="scaling">Scaling<a class="anchor" aria-label="anchor" href="#scaling"></a></h2>
@@ -231,6 +234,16 @@ shows how to check recall. To compare several embeddings, save the input
 graph with <code>ret_extra = TRUE</code> and reuse it for each fit. The returned
 graph stores <code>max(k)</code> indices per observation and the same number of
 distances when available.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="cosine-and-correlation-distances">Cosine and correlation distances<a class="anchor" aria-label="anchor" href="#cosine-and-correlation-distances"></a></h2>
+
+
+<p>For a nonzero row <code>x</code>, the cosine distance from <code>x</code> to <code>2 * x</code> is zero.
+For a nonconstant row <code>x</code>, the correlation distance from <code>x</code> to <code>x + 1</code>
+is zero. Rounding can give either pair a small positive distance.
+A genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.</p>
     </div>
     <div class="section level2">
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>

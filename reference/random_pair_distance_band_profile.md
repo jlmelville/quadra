@@ -114,6 +114,14 @@ A nonfinite computed distance causes an error, even with finite
 coordinates. Finite distances alone do not guarantee accuracy at extreme
 coordinate scales.
 
+## Cosine and correlation distances
+
+For a nonzero row `x`, the cosine distance from `x` to `2 * x` is zero.
+For a nonconstant row `x`, the correlation distance from `x` to `x + 1`
+is zero. Rounding can give either pair a small positive distance. A
+genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
+
 ## Scaling
 
 For large datasets, use the full coordinates and set `n_pairs` to a

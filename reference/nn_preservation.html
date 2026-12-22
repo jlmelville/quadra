@@ -229,7 +229,19 @@ calculation. So if you provide your own nearest neighbor data, this matrix
 does not need to be present.</p></li>
 </ul><p>Supplied graphs use the first <code>k</code> retained indices exactly as ordered, so tie
 handling comes from the graph provider or caller. Internally calculated
-graphs request one extra candidate to allow for the observation itself.</p>
+graphs request one extra candidate to allow for the observation itself.
+Even a brute-force search can split a tie at the neighborhood boundary
+if the computed distances differ through rounding.</p>
+    </div>
+    <div class="section level2">
+    <h2 id="cosine-and-correlation-distances">Cosine and correlation distances<a class="anchor" aria-label="anchor" href="#cosine-and-correlation-distances"></a></h2>
+
+
+<p>For a nonzero row <code>x</code>, the cosine distance from <code>x</code> to <code>2 * x</code> is zero.
+For a nonconstant row <code>x</code>, the correlation distance from <code>x</code> to <code>x + 1</code>
+is zero. Rounding can give either pair a small positive distance.
+A genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.</p>
     </div>
     <div class="section level2">
     <h2 id="raw-input-handling">Raw Input Handling<a class="anchor" aria-label="anchor" href="#raw-input-handling"></a></h2>

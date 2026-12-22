@@ -193,7 +193,16 @@ a list containing:
 Supplied graphs use the first `k` retained indices exactly as ordered,
 so tie handling comes from the graph provider or caller. Internally
 calculated graphs request one extra candidate to allow for the
-observation itself.
+observation itself. Even a brute-force search can split a tie at the
+neighborhood boundary if the computed distances differ through rounding.
+
+## Cosine and correlation distances
+
+For a nonzero row `x`, the cosine distance from `x` to `2 * x` is zero.
+For a nonconstant row `x`, the correlation distance from `x` to `x + 1`
+is zero. Rounding can give either pair a small positive distance. A
+genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
 
 ## Raw Input Handling
 

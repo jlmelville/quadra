@@ -1,8 +1,10 @@
 # Random Triplet Accuracy
 
 Returns the proportion of sampled anchored triplets whose relative
-distance ordering in `Xin` is preserved in `Xout`. Input-space ties are
-excluded; the result is `NA_real_` if no triplet defines an ordering.
+distance ordering in `Xin` is preserved in `Xout`. Triplets with equal
+computed input distances are excluded. Rounding can make a true tie
+count as an ordering. The result is `NA_real_` if no triplet defines an
+ordering.
 
 ## Usage
 
@@ -109,6 +111,14 @@ per row.
 A nonfinite computed distance causes an error, even with finite
 coordinates. Finite distances alone do not guarantee accuracy at extreme
 coordinate scales.
+
+## Cosine and correlation distances
+
+For a nonzero row `x`, the cosine distance from `x` to `2 * x` is zero.
+For a nonconstant row `x`, the correlation distance from `x` to `x + 1`
+is zero. Rounding can give either pair a small positive distance. A
+genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
 
 ## References
 
