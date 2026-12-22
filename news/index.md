@@ -2,6 +2,10 @@
 
 ## quadra (development version)
 
+- [`nbr_pres()`](https://jlmelville.github.io/quadra/reference/nbr_pres.md)
+  now finds the neighborhood cutoff without fully sorting each row of
+  distances. It still includes all neighbors tied at the cutoff and caps
+  each score at one.
 - [`selected_rank_profiles()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)
   scores continuity, RNX, retained neighbors and optional input MRRE at
   the neighborhood sizes you choose. Save the reference neighbors with
