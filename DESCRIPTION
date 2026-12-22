@@ -17,7 +17,6 @@ Suggests:
     covr,
     dbscan,
     geometry,
-    lintr,
     Matrix,
     pkgdown,
     PRROC,
@@ -33,6 +32,7 @@ LinkingTo:
     BH,
     rnndescent
 Config/testthat/edition: 3
+Config/Needs/lint: lintr, pkgload
 Config/Needs/website: pkgdown
 Config/roxygen2/version: 8.1.1
 SystemRequirements: C++17
