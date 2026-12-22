@@ -7,7 +7,7 @@
 ## Citation
 
 Source:
-[`DESCRIPTION`](https://github.com/jlmelville/quadra/blob/master/DESCRIPTION)
+[`DESCRIPTION`](https://github.com/jlmelville/quadra/blob/v0.5.0/DESCRIPTION)
 
 Melville J (2026). *quadra: QUality Assessment of Dimensionality
 Reduction Algorithms*. R package version 0.5.0,
