@@ -160,6 +160,17 @@ does not need to be present.
 Supplied graphs use the first \code{k} retained indices exactly as ordered, so tie
 handling comes from the graph provider or caller. Internally calculated
 graphs request one extra candidate to allow for the observation itself.
+Even a brute-force search can split a tie at the neighborhood boundary
+if the computed distances differ through rounding.
+}
+
+\section{Cosine and correlation distances}{
+
+For a nonzero row \code{x}, the cosine distance from \code{x} to \code{2 * x} is zero.
+For a nonconstant row \code{x}, the correlation distance from \code{x} to \code{x + 1}
+is zero. Rounding can give either pair a small positive distance.
+A genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
 }
 
 \section{Raw Input Handling}{

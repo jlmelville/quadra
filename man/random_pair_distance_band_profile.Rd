@@ -94,6 +94,15 @@ A nonfinite computed distance causes an error, even with finite coordinates.
 Finite distances alone do not guarantee accuracy at extreme coordinate scales.
 }
 
+\section{Cosine and correlation distances}{
+
+For a nonzero row \code{x}, the cosine distance from \code{x} to \code{2 * x} is zero.
+For a nonconstant row \code{x}, the correlation distance from \code{x} to \code{x + 1}
+is zero. Rounding can give either pair a small positive distance.
+A genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
+}
+
 \section{Scaling}{
 
 For large datasets, use the full coordinates and set \code{n_pairs} to a total

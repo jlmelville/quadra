@@ -137,6 +137,10 @@ If either local-radius vector is constant, the correlation is undefined and
 the corresponding result is \code{NA_real_}. If \code{log = TRUE}, all selected local
 radius values must be positive, so duplicate points that produce zero local
 radii should be handled before requesting a log-scale comparison.
+
+With cosine or correlation distance, rounding can make some zero radii
+positive and produce a correlation even when all radii should be zero.
+Use \code{ret_extra = TRUE} to inspect \code{scale_in} and \code{scale_out}.
 }
 \section{Scaling}{
 
@@ -152,6 +156,15 @@ shows how to check recall. To compare several embeddings, save the input
 graph with \code{ret_extra = TRUE} and reuse it for each fit. The returned
 graph stores \code{max(k)} indices per observation and the same number of
 distances when available.
+}
+
+\section{Cosine and correlation distances}{
+
+For a nonzero row \code{x}, the cosine distance from \code{x} to \code{2 * x} is zero.
+For a nonconstant row \code{x}, the correlation distance from \code{x} to \code{x + 1}
+is zero. Rounding can give either pair a small positive distance.
+A genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
 }
 
 \examples{

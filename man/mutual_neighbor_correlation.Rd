@@ -145,6 +145,15 @@ graph stores \code{max(k)} indices per observation and the same number of
 distances when available.
 }
 
+\section{Cosine and correlation distances}{
+
+For a nonzero row \code{x}, the cosine distance from \code{x} to \code{2 * x} is zero.
+For a nonconstant row \code{x}, the correlation distance from \code{x} to \code{x + 1}
+is zero. Rounding can give either pair a small positive distance.
+A genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
+}
+
 \examples{
 iris_pca <- stats::prcomp(iris[, -5], rank. = 2, scale = FALSE, retx = TRUE)$x
 mutual_neighbor_correlation(

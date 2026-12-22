@@ -6,6 +6,7 @@
 #'
 #' @inheritParams random_pair_distance_correlation
 #' @inheritSection random_pair_distance_correlation Numerical failures
+#' @inheritSection nn_preservation Cosine and correlation distances
 #' @inheritSection random_pair_distance_correlation Scaling
 #' @param bands Strictly increasing, finite band selectors. Proportions must
 #'   be in `(0, 1]`; radii must be nonnegative.

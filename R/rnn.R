@@ -51,6 +51,15 @@
 #' Supplied graphs use the first `k` retained indices exactly as ordered, so tie
 #' handling comes from the graph provider or caller. Internally calculated
 #' graphs request one extra candidate to allow for the observation itself.
+#' Even a brute-force search can split a tie at the neighborhood boundary
+#' if the computed distances differ through rounding.
+#'
+#' @section Cosine and correlation distances:
+#' For a nonzero row `x`, the cosine distance from `x` to `2 * x` is zero.
+#' For a nonconstant row `x`, the correlation distance from `x` to `x + 1`
+#' is zero. Rounding can give either pair a small positive distance.
+#' A genuine difference can be just as small, so check the original
+#' coordinates before treating a small distance as zero.
 #'
 #' @section Raw Input Handling:
 #'
@@ -250,6 +259,10 @@ nn_preservation <- function(
 #' radius values must be positive, so duplicate points that produce zero local
 #' radii should be handled before requesting a log-scale comparison.
 #'
+#' With cosine or correlation distance, rounding can make some zero radii
+#' positive and produce a correlation even when all radii should be zero.
+#' Use `ret_extra = TRUE` to inspect `scale_in` and `scale_out`.
+#'
 #' @param Xin the input data (usually high-dimensional), a matrix or data frame
 #'   with one observation per row, or if `is_transposed = TRUE`, one observation
 #'   per column. Alternatively, it can be a pre-computed nearest neighbor graph
@@ -269,6 +282,7 @@ nn_preservation <- function(
 #' @param method correlation method, either `"spearman"` or `"pearson"`.
 #' @param log if `TRUE`, calculate the correlation on log local radii.
 #' @inheritSection nn_preservation Scaling
+#' @inheritSection nn_preservation Cosine and correlation distances
 #' @inheritParams nn_preservation
 #' @return A named numeric vector of local radius correlations, one value for
 #'   each `k`. Items are named `lrc<k>`, where `<k>` refers to the values
@@ -419,6 +433,7 @@ local_radius_correlation <- function(
 #'   separately.
 #' @param method correlation method, either `"pearson"` or `"spearman"`.
 #' @inheritSection nn_preservation Scaling
+#' @inheritSection nn_preservation Cosine and correlation distances
 #' @inheritParams nn_preservation
 #' @return A named numeric vector of mutual neighbor correlations, one value for
 #'   each `k`. Items are named `mnc<k>`, where `<k>` refers to the values

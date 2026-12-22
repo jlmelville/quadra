@@ -68,8 +68,9 @@ needs more stable scores than the default five comparisons provide.
 }
 \description{
 Returns the proportion of sampled anchored triplets whose relative distance
-ordering in \code{Xin} is preserved in \code{Xout}. Input-space ties are excluded; the
-result is \code{NA_real_} if no triplet defines an ordering.
+ordering in \code{Xin} is preserved in \code{Xout}. Triplets with equal computed input
+distances are excluded. Rounding can make a true tie count as an ordering.
+The result is \code{NA_real_} if no triplet defines an ordering.
 }
 \details{
 \code{Xin} and \code{metric_in} define the reference geometry. Supply \code{triplets} to
@@ -88,6 +89,15 @@ embeddings and request \code{by_anchor = TRUE} for counts and accuracy per row.
 
 A nonfinite computed distance causes an error, even with finite coordinates.
 Finite distances alone do not guarantee accuracy at extreme coordinate scales.
+}
+
+\section{Cosine and correlation distances}{
+
+For a nonzero row \code{x}, the cosine distance from \code{x} to \code{2 * x} is zero.
+For a nonconstant row \code{x}, the correlation distance from \code{x} to \code{x + 1}
+is zero. Rounding can give either pair a small positive distance.
+A genuine difference can be just as small, so check the original
+coordinates before treating a small distance as zero.
 }
 
 \examples{

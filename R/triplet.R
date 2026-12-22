@@ -45,8 +45,9 @@ sample_triplets <- function(n_obs, n_triplets = 5) {
 #' Random Triplet Accuracy
 #'
 #' Returns the proportion of sampled anchored triplets whose relative distance
-#' ordering in `Xin` is preserved in `Xout`. Input-space ties are excluded; the
-#' result is `NA_real_` if no triplet defines an ordering.
+#' ordering in `Xin` is preserved in `Xout`. Triplets with equal computed input
+#' distances are excluded. Rounding can make a true tie count as an ordering.
+#' The result is `NA_real_` if no triplet defines an ordering.
 #'
 #' `Xin` and `metric_in` define the reference geometry. Supply `triplets` to
 #' reuse exact comparisons, or reset the R seed and keep `n_threads` fixed. A
@@ -58,6 +59,7 @@ sample_triplets <- function(n_obs, n_triplets = 5) {
 #' total. Each uses only its three observations. Reuse a triplet plan across
 #' embeddings and request `by_anchor = TRUE` for counts and accuracy per row.
 #' @inheritSection random_pair_distance_correlation Numerical failures
+#' @inheritSection nn_preservation Cosine and correlation distances
 #' @param Xin Input data, with observations in rows by default. Data must be
 #'   dense and finite; nonnumeric data-frame columns are ignored.
 #' @param Xout Output data, with the same input conventions and number of
