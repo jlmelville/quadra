@@ -1,5 +1,8 @@
 # quadra (development version)
 
+* `nbr_pres()` now finds the neighborhood cutoff without fully sorting each
+  row of distances. It still includes all neighbors tied at the cutoff and
+  caps each score at one.
 * `selected_rank_profiles()` scores continuity, RNX, retained neighbors and
   optional input MRRE at the neighborhood sizes you choose. Save the reference
   neighbors with `rank_neighbors()` to compare successive maps on the same

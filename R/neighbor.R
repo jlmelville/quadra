@@ -39,7 +39,12 @@ nbr_pres <- function(din, dout, k) {
     dj <- dout[i, ]
     di[i] <- Inf
     dj[i] <- Inf
-    preservations[i] <- neighbor_preservation_for_row(di, dj, k)
+
+    # Include all neighbors tied at either cutoff before capping the score.
+    cutoff_in <- sort.int(di, partial = k)[k]
+    cutoff_out <- sort.int(dj, partial = k)[k]
+    shared <- sum(di <= cutoff_in & dj <= cutoff_out)
+    preservations[i] <- min(k, shared) / k
   }
   preservations
 }
@@ -217,67 +222,6 @@ rnx_auc <- function(din, dout) {
     stop("RNX AUC requires at least three observations", call. = FALSE)
   }
   rnx_auc_direct(din, dout)
-}
-
-# Indexes of the k-largest numbers.
-#
-# Given a vector of numbers, return the indexes of the k-largest
-# values.
-#
-# @param x Vector of numbers.
-# @param k Top k results to return
-# @return Vector of the indexes of the \code{k} largest values in \code{x}.
-k_largest_ind <- function(x, k) {
-  which(x >= sort(x, decreasing = TRUE)[k])
-}
-
-# Indexes of the k-smallest numbers in a vector.
-#
-# Given a vector of numbers, return the indexes of the k-smallest
-# values.
-#
-# @param x Vector of numbers.
-# @param k Top k results to return
-# @return Vector of the indexes of the \code{k} smallest values in \code{x}.
-k_smallest_ind <- function(x, k) {
-  k_largest_ind(-x, k)
-}
-
-# Indexes of the shared neighbors between two distance vectors
-#
-# Return the indexes of shared k-closest neighbors in two lists of distances.
-#
-# @param di list of distances
-# @param dj list of distances
-# @param k The size of the shared neighborhood
-# @return Vector of the indexes of the elements which are among both the
-# \code{k}-smallest values of \code{di} and the \code{k}-smallest
-# values of \code{dj}. If there aren't exactly k values (i.e. because of ties),
-# more than k results will be returned.
-shared_neighbor_indices <- function(di, dj, k) {
-  nindi <- k_smallest_ind(di, k)
-  nindj <- k_smallest_ind(dj, k)
-
-  Reduce(intersect, list(nindi, nindj))
-}
-
-# Neighborhood Preservation
-#
-# For the K nearest neighbors in one set of distances, returns the number of
-# those neighbors which are also K nearest neighbors in another list,
-# normalized with respect to K.
-#
-# The neighborhood preservation can vary between 0 (no neighbors in common)
-# and 1 (perfect preservation). With self-neighbors excluded, random performance
-# gives an approximate value of K / (N - 1), where N is the number of distances.
-#
-# @param di Vector of distances.
-# @param dj Vector of distances.
-# @param k Size of the neighborhood to consider.
-# @return The number of shared neighbors in the equivalent neighbor lists of
-# \code{di} and \code{dj}.
-neighbor_preservation_for_row <- function(di, dj, k) {
-  base::min(k, length(shared_neighbor_indices(di, dj, k))) / k
 }
 
 validate_distance_matrix_pair <- function(din, dout) {

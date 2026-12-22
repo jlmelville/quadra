@@ -7,6 +7,18 @@ test_that("distance-matrix neighborhood preservation excludes self", {
   expect_error(nbr_pres(din, dout, k = 4), "non-self observations")
 })
 
+test_that("distance-matrix overlap includes boundary ties and caps scores at one", {
+  din <- dout <- matrix(0, 5, 5)
+  din[1, ] <- c(0, 1, 2, 2, 4)
+  dout[1, ] <- c(0, 4, 3, 1, 2)
+
+  # Only neighbor 4 is shared, via the tie with neighbor 3 in din.
+  expected <- c(0.5, 1, 1, 1, 1)
+  expect_identical(nbr_pres(din, dout, k = 2), expected)
+  expect_identical(nbr_pres(dout, din, k = 2), expected)
+  expect_identical(nbr_pres(din, dout, k = 4), rep(1, 5))
+})
+
 test_that("nearest-neighbor matrix preservation uses the supplied neighbors", {
   # fmt: skip
   kin <- matrix(
