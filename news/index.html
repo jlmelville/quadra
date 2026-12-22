@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -40,13 +40,16 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.4.2.9000" id="quadra-0429000">quadra 0.4.2.9000<a class="anchor" aria-label="anchor" href="#quadra-0429000"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.5.0" id="quadra-050">quadra 0.5.0<a class="anchor" aria-label="anchor" href="#quadra-050"></a></h2>
 <ul><li>
+<code><a href="../reference/selected_rank_profiles.html">selected_rank_profiles()</a></code> scores continuity, RNX, retained neighbors and optional input MRRE at the neighborhood sizes you choose. Save the reference neighbors with <code><a href="../reference/selected_rank_profiles.html">rank_neighbors()</a></code> to compare successive maps on the same queries. Both functions can process queries in parallel with <code>n_threads</code>.</li>
+<li>Print a saved reference to see how many observations you queried and the largest <code>k</code> you can score. For a reference called <code>ref</code>, use <code>ref$neighbors</code> to inspect the indices.</li>
+<li>
+<code><a href="../reference/nn_preservation.html">nn_preservation()</a></code> and <code><a href="../reference/nbr_pres_knn.html">nbr_pres_knn()</a></code> use less memory when comparing neighbor graphs. <code><a href="../reference/mutual_neighbor_correlation.html">mutual_neighbor_correlation()</a></code> also uses less memory when the neighbor indices are integers.</li>
+<li>
 <code><a href="../reference/trustworthiness.html">trustworthiness()</a></code>, <code><a href="../reference/trustworthiness.html">continuity()</a></code>, <code><a href="../reference/rnx_curve.html">rnx_curve()</a></code> and <code><a href="../reference/rnx_auc.html">rnx_auc()</a></code> run faster on dense distance matrices. Ties still follow column order.</li>
 <li>
 <code><a href="../reference/nbr_pres.html">nbr_pres()</a></code> now finds the neighborhood cutoff without fully sorting each row of distances. It still includes all neighbors tied at the cutoff and caps each score at one.</li>
-<li>
-<code><a href="../reference/selected_rank_profiles.html">selected_rank_profiles()</a></code> scores continuity, RNX, retained neighbors and optional input MRRE at the neighborhood sizes you choose. Save the reference neighbors with <code><a href="../reference/selected_rank_profiles.html">rank_neighbors()</a></code> to compare successive maps on the same queries. Both functions can process queries in parallel with <code>n_threads</code>.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.4.2" id="quadra-042">quadra 0.4.2<a class="anchor" aria-label="anchor" href="#quadra-042"></a></h2>

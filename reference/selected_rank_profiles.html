@@ -11,7 +11,7 @@ embeddings across calls."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">quadra</a>
 
-    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.4.2.9000</small>
+    <small class="nav-text text-danger me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Unreleased version">0.5.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -106,7 +106,10 @@ this as <code>NULL</code> to use the queries saved with it.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p><code>rank_neighbors()</code> returns a list of class <code>quadra_rank_neighbors</code>
 containing <code>neighbors</code> (one row of ordered, non-self indices per query),
-<code>query_rows</code> and the full observation count <code>n_obs</code>.</p>
+<code>query_rows</code> and the full observation count <code>n_obs</code>. Printing the result
+shows how many observations you queried and the largest <code>k</code> you can
+score without repeating the search. Use <code>ref$neighbors</code> to see the
+indices for a saved reference <code>ref</code>.</p>
 <p><code>selected_rank_profiles()</code> returns one list per embedding, preserving
 names and order. Each contains matrices of <code>continuity</code>, RNX (<code>curve</code>),
 shared neighbor counts (<code>retained</code>) and, when requested, <code>mrre_input</code>.
@@ -137,6 +140,8 @@ for output neighbors or RNX AUC across all scales.</p>
     <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">]</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">prcomp</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">$</span><span class="va">x</span><span class="op">[</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span></span></span>
 <span class="r-in"><span><span class="va">ref</span> <span class="op">&lt;-</span> <span class="fu">rank_neighbors</span><span class="op">(</span><span class="va">x</span>, k <span class="op">=</span> <span class="fl">15</span>, query_rows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, by <span class="op">=</span> <span class="fl">3</span><span class="op">)</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">ref</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> &lt;quadra_rank_neighbors&gt; 50 of 150 observations queried, max k = 15</span>
 <span class="r-in"><span><span class="va">scores</span> <span class="op">&lt;-</span> <span class="fu">selected_rank_profiles</span><span class="op">(</span><span class="va">ref</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>PCA <span class="op">=</span> <span class="va">y</span><span class="op">)</span>, k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">15</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">scores</span><span class="op">$</span><span class="va">PCA</span><span class="op">$</span><span class="va">continuity</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>        k5       k15 </span>

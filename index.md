@@ -5,8 +5,14 @@ embedding preserves structure from the input data.
 
 ## Installation
 
-Install the development version from GitHub with
-[pak](https://pak.r-lib.org/):
+Install Quadra 0.5.0 from GitHub with [pak](https://pak.r-lib.org/).
+
+``` r
+
+pak::pak("jlmelville/quadra@v0.5.0")
+```
+
+To install the development version, omit the tag.
 
 ``` r
 
