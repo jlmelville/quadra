@@ -128,6 +128,83 @@ test_that("selected queries reproduce full-pool profiles in requested order", {
   }
 })
 
+test_that("edges give the directed union once with full ranks and distances", {
+  x <- cbind(0:6)
+  y <- cbind(c(0, 3, 1, 5, 2, 4, 6))
+  p <- exact_rank_profiles(x, list(y), c(3, 1), query_rows = 1, edges = TRUE)
+  expect_identical(
+    p[[1]]$edges,
+    data.frame(
+      query = rep(1L, 4),
+      neighbor = 2:5,
+      rank_in = 1:4,
+      rank_out = c(3L, 1L, 5L, 2L),
+      distance_in = as.double(1:4),
+      distance_out = c(3, 1, 5, 2)
+    )
+  )
+  expect_error(exact_rank_profiles(x, list(y), 1, edges = NA), "edges")
+})
+
+test_that("edges reconstruct each query's rank scores across cutoffs and ties", {
+  x <- cbind(c(0, 0, 1, -1, 2, 2, 3), c(0, 0, 0, 0, 1, 1, 2))
+  rownames(x) <- letters[1:7]
+  maps <- list(moved = cbind(c(0, 2, 4, 3, 1, 0, 0)), same = x)
+  rows <- c(6L, 1L, 4L)
+  ks <- c(2, 3, 1)
+  n <- nrow(x)
+  din <- as.matrix(dist(x))
+  plain <- exact_rank_profiles(x, maps, ks, mrre = TRUE, query_rows = rows)
+  result <- exact_rank_profiles(
+    x,
+    maps,
+    ks,
+    mrre = TRUE,
+    query_rows = rows,
+    edges = TRUE
+  )
+  for (m in names(maps)) {
+    p <- result[[m]]
+    expect_null(plain[[m]]$edges)
+    expect_identical(p[names(plain[[m]])], plain[[m]])
+    e <- p$edges
+    expect_identical(unique(e$query), rows)
+    dout <- as.matrix(dist(maps[[m]]))
+    ij <- cbind(e$query, e$neighbor)
+    expect_equal(e$distance_in, din[ij])
+    expect_equal(e$distance_out, dout[ij])
+    for (i in seq_along(rows)) {
+      part <- e[e$query == rows[i], ]
+      others <- seq_len(n)[-rows[i]]
+      ri <- rank(din[rows[i], others], ties.method = "first")
+      ro <- rank(dout[rows[i], others], ties.method = "first")
+      keep <- ri <= max(ks) | ro <= max(ks)
+      expect_identical(part$neighbor, others[keep])
+      expect_identical(part$rank_in, unname(ri[keep]))
+      expect_identical(part$rank_out, unname(ro[keep]))
+
+      a <- part$rank_in
+      b <- part$rank_out
+      for (j in seq_along(ks)) {
+        k <- ks[j]
+        retained <- sum(a <= k & b <= k)
+        scale <- k * (2 * n - 3 * k - 1)
+        lost <- sum(b[a <= k & b > k] - k)
+        gained <- sum(a[b <= k & a > k] - k)
+        expect_equal(p$retained[i, j], retained)
+        expect_equal(p$curve[i, j], ((n - 1) * retained / k - k) / (n - 1 - k))
+        expect_equal(p$continuity[i, j], 1 - 2 * lost / scale)
+        expect_equal(p$trustworthiness[i, j], 1 - 2 * gained / scale)
+        r <- seq_len(k)
+        divisor <- sum((n - 2 * r) / r)
+        err <- abs(a - b)
+        expect_equal(p$mrre_input[i, j], sum((err / a)[a <= k]) / divisor)
+        expect_equal(p$mrre_output[i, j], sum((err / b)[b <= k]) / divisor)
+      }
+    }
+  }
+})
+
 test_that("query rows must be unique positions within the reference", {
   x <- cbind(1:9)
   for (rows in list(

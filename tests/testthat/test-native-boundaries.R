@@ -164,7 +164,7 @@ test_that("native rank routines reject duplicate cutoffs and query rows", {
     expect_error(score(square, square, k), "k must contain unique values")
   }
   profiles <- function(k, rows) {
-    coordinate_rank_profiles(square, list(square), k, FALSE, rows)
+    coordinate_rank_profiles(square, list(square), k, FALSE, rows, FALSE)
   }
   expect_error(profiles(k, 1:3), "k must contain unique values")
   expect_error(profiles(1L, c(2L, 1L, 2L)), "query_rows must contain unique")

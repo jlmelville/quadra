@@ -4,7 +4,14 @@
 \alias{exact_rank_profiles}
 \title{Exact Rank Profiles from Euclidean Coordinates}
 \usage{
-exact_rank_profiles(Xin, embeddings, k, mrre = FALSE, query_rows = NULL)
+exact_rank_profiles(
+  Xin,
+  embeddings,
+  k,
+  mrre = FALSE,
+  query_rows = NULL,
+  edges = FALSE
+)
 }
 \arguments{
 \item{Xin}{Dense reference coordinates with observations in rows.}
@@ -24,6 +31,9 @@ neighbors and output neighbors? Defaults to \code{FALSE}.}
 \code{Xin} to score, in the requested order. The default (\code{NULL}) scores all
 rows. Each query still ranks all other observations, including rows
 outside the selection.}
+
+\item{edges}{Include individual neighbor ranks and distances in each
+embedding's result?}
 }
 \value{
 A list in embedding order, retaining the names of \code{embeddings}.
@@ -36,6 +46,12 @@ Rows retain the selected reference row names. Column
 means summarize the selected queries. With \code{mrre = TRUE}, each
 entry also contains \code{mrre_input} and \code{mrre_output} matrices at the
 requested sizes. Smaller errors indicate better rank preservation.
+
+With \code{edges = TRUE}, each entry includes an \code{edges} data frame in query
+order, then increasing neighbor index. The columns \code{query} and \code{neighbor}
+are one-based row positions in the original data. The remaining columns
+give the neighbor's ranks (\code{rank_in}, \code{rank_out}) and unscaled Euclidean
+distances (\code{distance_in}, \code{distance_out}) from the query in each space.
 }
 \description{
 Compare several embeddings against the same candidate neighbors. For each
@@ -54,6 +70,19 @@ space. Sum and divide by \code{sum((n - 2 * r) / r)} over ranks 1 through \code{
 Identical rankings give zero and reversed rankings give one. For large
 neighborhoods, other permutations can exceed one under this normalization.
 }
+\section{Which neighbors moved?}{
+
+With \code{edges = TRUE}, follow each directed edge from a query to a neighbor
+among the first \code{max(k)} in either space. Each edge appears once, even if
+you ask for several sizes. Both ranks use the full candidate pool.
+
+At size \code{k}, a lost neighbor has \code{rank_in <= k} and \code{rank_out > k}.
+It contributes \code{rank_out - k} to the continuity penalty. A new neighbor
+has \code{rank_out <= k} and \code{rank_in > k}. It contributes \code{rank_in - k} to
+the trustworthiness penalty. Retained neighbors can change rank without
+incurring either penalty.
+}
+
 \section{Scaling}{
 
 Keep all \code{N} rows of the coordinates. Each of \code{q} selected queries computes
@@ -61,6 +90,7 @@ and sorts \code{N - 1} distances per space. Scoring all rows requires quadratic
 distance work, and wide inputs make each distance more expensive. Temporary
 rank workspace grows linearly with \code{N}. Output size grows with the number
 of queries, requested neighborhood sizes, and embeddings.
+Each optional edge table has between \code{q * max(k)} and \code{2 * q * max(k)} rows.
 
 For a large-data audit, sample \code{query_rows} and reuse them for every
 embedding. Each score is exact for its query against the full pool. The
@@ -77,10 +107,18 @@ set.seed(42)
 queries <- sample.int(nrow(x), 30)
 spot <- exact_rank_profiles(x, list(PCA = y), k = 5, query_rows = queries)
 colMeans(spot$PCA$curve) # 30 queries, 149 candidates per query
+# Where did each flower's closest neighbor end up?
+p <- exact_rank_profiles(x, list(PCA = y), k = 5, query_rows = 1:5, edges = TRUE)
+e <- p$PCA$edges
+e[e$rank_in == 1, ]
 }
 \references{
 Venna and Kaski (2001) give the rank penalties for
 trustworthiness and continuity. \doi{10.1007/3-540-44668-0_68}
+
+Colange, Vuillon, Lespinats and Dutykh (2022) use the penalties on
+individual directed edges to interpret embeddings in MING.
+\doi{10.1177/14738716221079589}
 
 Lee et al. (2013) define RNX. Lee, Peluffo-Ordóñez and Verleysen (2015)
 summarize the curve with weights proportional to \code{1 / k}.

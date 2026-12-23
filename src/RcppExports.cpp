@@ -144,8 +144,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // coordinate_rank_profiles
-List coordinate_rank_profiles(const NumericMatrix& input, const List& embeddings, const IntegerVector& k, bool mrre, const IntegerVector& query_rows);
-RcppExport SEXP _quadra_coordinate_rank_profiles(SEXP inputSEXP, SEXP embeddingsSEXP, SEXP kSEXP, SEXP mrreSEXP, SEXP query_rowsSEXP) {
+List coordinate_rank_profiles(const NumericMatrix& input, const List& embeddings, const IntegerVector& k, bool mrre, const IntegerVector& query_rows, bool edges);
+RcppExport SEXP _quadra_coordinate_rank_profiles(SEXP inputSEXP, SEXP embeddingsSEXP, SEXP kSEXP, SEXP mrreSEXP, SEXP query_rowsSEXP, SEXP edgesSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::traits::input_parameter< const NumericMatrix& >::type input(inputSEXP);
@@ -153,7 +153,8 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< const IntegerVector& >::type k(kSEXP);
     Rcpp::traits::input_parameter< bool >::type mrre(mrreSEXP);
     Rcpp::traits::input_parameter< const IntegerVector& >::type query_rows(query_rowsSEXP);
-    rcpp_result_gen = Rcpp::wrap(coordinate_rank_profiles(input, embeddings, k, mrre, query_rows));
+    Rcpp::traits::input_parameter< bool >::type edges(edgesSEXP);
+    rcpp_result_gen = Rcpp::wrap(coordinate_rank_profiles(input, embeddings, k, mrre, query_rows, edges));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -247,7 +248,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_quadra_pointwise_rank_preservation_exact", (DL_FUNC) &_quadra_pointwise_rank_preservation_exact, 3},
     {"_quadra_pointwise_rnx_exact", (DL_FUNC) &_quadra_pointwise_rnx_exact, 3},
     {"_quadra_euclidean_distances_from_row", (DL_FUNC) &_quadra_euclidean_distances_from_row, 2},
-    {"_quadra_coordinate_rank_profiles", (DL_FUNC) &_quadra_coordinate_rank_profiles, 5},
+    {"_quadra_coordinate_rank_profiles", (DL_FUNC) &_quadra_coordinate_rank_profiles, 6},
     {"_quadra_rank_neighbor_indices", (DL_FUNC) &_quadra_rank_neighbor_indices, 4},
     {"_quadra_selected_rank_profile", (DL_FUNC) &_quadra_selected_rank_profile, 6},
     {"_quadra_triplet_sample", (DL_FUNC) &_quadra_triplet_sample, 6},

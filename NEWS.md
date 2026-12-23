@@ -1,5 +1,9 @@
 # quadra 0.5.0.9000
 
+* `exact_rank_profiles(..., edges = TRUE)` shows which neighbors each query
+  lost, gained or retained. Compare their ranks and Euclidean distances in
+  the reference and each embedding.
+
 # quadra 0.5.0
 
 * `selected_rank_profiles()` scores continuity, RNX, retained neighbors and

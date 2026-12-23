@@ -45,8 +45,8 @@ euclidean_distances_from_row <- function(x, row) {
     .Call(`_quadra_euclidean_distances_from_row`, x, row)
 }
 
-coordinate_rank_profiles <- function(input, embeddings, k, mrre, query_rows) {
-    .Call(`_quadra_coordinate_rank_profiles`, input, embeddings, k, mrre, query_rows)
+coordinate_rank_profiles <- function(input, embeddings, k, mrre, query_rows, edges) {
+    .Call(`_quadra_coordinate_rank_profiles`, input, embeddings, k, mrre, query_rows, edges)
 }
 
 rank_neighbor_indices <- function(input, k, query_rows, n_threads) {

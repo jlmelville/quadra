@@ -457,6 +457,36 @@ void set_relative_rank_errors(const std::vector<std::size_t> &selected,
   }
 }
 
+struct RankEdges {
+  std::vector<int> query, neighbor, rank_in, rank_out;
+  std::vector<double> distance_in, distance_out;
+
+  void append(int anchor, const std::vector<std::size_t> &reference,
+              const std::vector<double> &input_distances,
+              const std::vector<std::size_t> &embedded,
+              const std::vector<double> &map_distances, std::size_t width) {
+    // Self has rank zero. Keep the union once, even for multiple cutoffs.
+    for (std::size_t j = 0; j < reference.size(); ++j) {
+      if (reference[j] == 0 || std::min(reference[j], embedded[j]) > width)
+        continue;
+      query.push_back(anchor);
+      neighbor.push_back(static_cast<int>(j + 1));
+      rank_in.push_back(static_cast<int>(reference[j]));
+      rank_out.push_back(static_cast<int>(embedded[j]));
+      distance_in.push_back(input_distances[j]);
+      distance_out.push_back(map_distances[j]);
+    }
+  }
+
+  DataFrame as_data_frame() const {
+    return DataFrame::create(
+        Named("query") = query, Named("neighbor") = neighbor,
+        Named("rank_in") = rank_in, Named("rank_out") = rank_out,
+        Named("distance_in") = distance_in,
+        Named("distance_out") = distance_out);
+  }
+};
+
 struct CoordinateRankProfile {
   NumericMatrix trustworthiness;
   NumericMatrix continuity;
@@ -486,7 +516,8 @@ relative_rank_normalizers(int n, const std::vector<std::size_t> &sizes,
 // [[Rcpp::export(rng = false)]]
 List coordinate_rank_profiles(const NumericMatrix &input,
                               const List &embeddings, const IntegerVector &k,
-                              bool mrre, const IntegerVector &query_rows) {
+                              bool mrre, const IntegerVector &query_rows,
+                              bool edges) {
   const int n = input.nrow();
   if (n < 3 || input.ncol() < 1 || embeddings.size() < 1) {
     stop("Expected reference coordinates and at least one embedding");
@@ -512,13 +543,22 @@ List coordinate_rank_profiles(const NumericMatrix &input,
     profiles.emplace_back(n_queries, n_sizes, mrre);
   }
   std::vector<double> distances(n), histogram(n), row_counts(n);
+  const auto width = *std::max_element(sizes.begin(), sizes.end());
+  std::vector<RankEdges> edge_tables(edges ? maps.size() : 0);
+  // Otherwise the embedding can overwrite the input distances as before.
+  std::vector<double> input_distances(edges ? n : 0);
   for (int q = 0; q < n_queries; ++q) {
     const int anchor = query_rows[q] - 1;
     checkUserInterrupt();
-    const auto reference = euclidean_row_ranks(input, anchor, distances);
+    const auto reference =
+        euclidean_row_ranks(input, anchor, edges ? input_distances : distances);
     for (std::size_t m = 0; m < maps.size(); ++m) {
       checkUserInterrupt();
       const auto embedded = euclidean_row_ranks(maps[m], anchor, distances);
+      if (edges) {
+        edge_tables[m].append(query_rows[q], reference, input_distances,
+                              embedded, distances, width);
+      }
       auto &p = profiles[m];
       set_row_penalties(reference, embedded, sizes, normalizers, q,
                         p.trustworthiness, p.continuity);
@@ -549,6 +589,8 @@ List coordinate_rank_profiles(const NumericMatrix &input,
       profile["mrre_output"] = p.mrre_output;
     }
     profile["retained"] = p.retained;
+    if (edges)
+      profile["edges"] = edge_tables[m].as_data_frame();
     result[m] = profile;
   }
   return result;
