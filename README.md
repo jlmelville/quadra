@@ -99,6 +99,8 @@ For a worked example, pick the question closest to yours.
   [Unroll a Swiss roll](https://jlmelville.github.io/quadra/articles/reference-geometry.html).
 - How can two clouds merge while their short distances still look perfect?
   [Compare the bands](https://jlmelville.github.io/quadra/articles/distance-band-fidelity.html).
+- How does scaling before PCA affect density preservation?
+  [Compare the two Iris PCA maps](https://jlmelville.github.io/quadra/articles/regional-spacing.html).
 
 ## Acknowledgments
 

@@ -214,10 +214,10 @@ related local diagnostics.
 
 ## Local Scale Preservation
 
-Neighbor identity does not say whether dense and sparse regions keep their
-relative scale. `local_radius_correlation()` compares the local radius around
-each observation in the input data and output embedding, using either the
-distance to the `k`th neighbor or the mean distance to the first `k` neighbors.
+By default, `local_radius_correlation()` compares the ranks of the Euclidean
+distances to each point's `k`th neighbor in the input data and on the map.
+With [cached graphs](local-preservation.html#reusing-neighbor-graphs), it
+uses the distances stored in each graph.
 [Narayan, Berger and Cho](https://doi.org/10.1038/s41587-020-00801-7) use local radii to assess
 density preservation in den-SNE and densMAP.
 

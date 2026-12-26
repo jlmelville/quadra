@@ -26,6 +26,7 @@ articles:
   - articles/ltsa-map-spread
   - articles/reference-geometry
   - articles/distance-band-fidelity
+  - articles/regional-spacing
 
 reference:
   - title: Local neighborhood preservation

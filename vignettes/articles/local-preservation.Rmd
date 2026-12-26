@@ -289,10 +289,10 @@ and provide their [implementation](https://codeberg.org/jros/gap-index).
 
 ## Local Radius Correlation
 
-Nearest neighbor preservation asks whether the same observations remain nearby.
-`local_radius_correlation()` asks a different local-scale question: do points in
-dense or sparse regions of the input data still have relatively small or large
-nearest-neighbor radii in the embedding?
+Do points in dense regions of the input data still have small radii
+on the map? By default, `local_radius_correlation()` compares the Euclidean
+distances to each point's `k`th nearest neighbor using Spearman's rank
+correlation.
 [Narayan, Berger and Cho](https://doi.org/10.1038/s41587-020-00801-7) compare local radii when
 assessing density preservation.
 
@@ -317,30 +317,31 @@ stopifnot(
 )
 ```
 
-The strong positive correlations show that observations with relatively small
-or large input-space radii tend to retain that relative scale in this Iris
-embedding. This conclusion concerns scale, not which observations are
-neighbors.
+The flowers with small radii in the original data tend to have small radii
+in the PCA plot too. They may have different neighbors.
 
-By default, the metric uses Spearman correlation between the distance to the
-`k`th nearest non-self neighbor in the input data and output embedding. Set
-`statistic = "mean"` to use the mean distance to the first `k` neighbors, or
-`log = TRUE` to compare log radii when all selected radii are positive.
+Set `statistic = "mean"` to average the distances to the first `k` neighbors.
+Use `log = TRUE` to compare log radii or log means when all values are positive.
 
-With the same neighbors, squaring the `k`th-neighbor radii preserves their Spearman
-correlation unless rounding changes ties. It can change Pearson correlations and
-mean-neighbor summaries.
+### Reusing neighbor graphs
 
-If you already have nearest-neighbor graphs with distance matrices, you can
-reuse them:
+If you supply a graph, `local_radius_correlation()` uses its `dist` matrix
+as is. It ignores `metric_in` for an input graph and `metric_out` for an
+output graph.
+
+`nn_preservation()` and `mutual_neighbor_correlation()` still default to
+squared Euclidean distances. For ordinary Euclidean radii, request
+Euclidean distances **when you build the graphs**.
 
 ```{r reuse-local-radius-graphs}
-cached <- local_radius_correlation(
+cached <- nn_preservation(
   iris_x,
   pca_iris,
   k = c(15, 30),
   nn_method_in = "brute",
   nn_method_out = "brute",
+  metric_in = "euclidean",
+  metric_out = "euclidean",
   n_threads = 1,
   ret_extra = TRUE
 )
@@ -355,15 +356,17 @@ round(cached_scores, 3)
 ```
 
 ```{r reuse-local-radius-graphs-check, include=FALSE}
-stopifnot(isTRUE(all.equal(cached$lrc, cached_scores)))
+stopifnot(isTRUE(all.equal(radius_scores, cached_scores)))
 ```
 
-The reused graphs give the same result because they retain both the indices and
-distances required by the radius calculation.
+Squaring the radii leaves Spearman's correlation unchanged if the neighbors
+and ties stay the same. It can change Pearson's correlation. With
+`statistic = "mean"`, averaging squared distances can even change the
+ranking of the flowers.
 
-This metric is a radius or scale diagnostic. It does not estimate local density
-directly and should be interpreted alongside neighbor-identity metrics such as
-`nn_preservation()`.
+[Comparing maps with local radius correlation](regional-spacing.html) shows how
+scaling the four iris measurements before PCA changes the apparent density of
+the three species.
 
 ## Mutual Neighbor Correlation
 
