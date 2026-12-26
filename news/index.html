@@ -41,6 +41,18 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.0.9000" id="quadra-0509000">quadra 0.5.0.9000<a class="anchor" aria-label="anchor" href="#quadra-0509000"></a></h2>
+<div class="section level3">
+<h3 id="breaking-change-0-5-0-9000">Breaking change<a class="anchor" aria-label="anchor" href="#breaking-change-0-5-0-9000"></a></h3>
+<ul><li>
+<p><code><a href="../reference/random_pair_distance_correlation.html">random_pair_distance_correlation()</a></code>, <code><a href="../reference/random_pair_distance_emd.html">random_pair_distance_emd()</a></code>, <code><a href="../reference/random_pair_distance_stress.html">random_pair_distance_stress()</a></code> and <code><a href="../reference/local_radius_correlation.html">local_radius_correlation()</a></code> now use Euclidean distances by default for coordinates in both spaces. This can change Pearson correlation, EMD, stress and the ranking of mean neighbor distances. To reproduce the previous defaults, set <code>metric_in = "sqeuclidean"</code> and <code>metric_out = "sqeuclidean"</code>.</p>
+<p><code><a href="../reference/local_radius_correlation.html">local_radius_correlation()</a></code> still uses the distances stored in a supplied graph. Changing the metric argument for that graph has no effect.</p>
+</li>
+</ul></div>
+<div class="section level3">
+<h3 id="new-features-0-5-0-9000">New features<a class="anchor" aria-label="anchor" href="#new-features-0-5-0-9000"></a></h3>
+<ul><li>
+<code>exact_rank_profiles(..., edges = TRUE)</code> shows which neighbors each query lost, gained or retained. Compare their ranks and Euclidean distances in the reference and each embedding.</li>
+</ul></div>
 </div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.5.0" id="quadra-050">quadra 0.5.0<a class="anchor" aria-label="anchor" href="#quadra-050"></a></h2>

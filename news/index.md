@@ -2,6 +2,28 @@
 
 ## quadra 0.5.0.9000
 
+### Breaking change
+
+- [`random_pair_distance_correlation()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_correlation.md),
+  [`random_pair_distance_emd()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_emd.md),
+  [`random_pair_distance_stress()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_stress.md)
+  and
+  [`local_radius_correlation()`](https://jlmelville.github.io/quadra/reference/local_radius_correlation.md)
+  now use Euclidean distances by default for coordinates in both spaces.
+  This can change Pearson correlation, EMD, stress and the ranking of
+  mean neighbor distances. To reproduce the previous defaults, set
+  `metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`.
+
+  [`local_radius_correlation()`](https://jlmelville.github.io/quadra/reference/local_radius_correlation.md)
+  still uses the distances stored in a supplied graph. Changing the
+  metric argument for that graph has no effect.
+
+### New features
+
+- `exact_rank_profiles(..., edges = TRUE)` shows which neighbors each
+  query lost, gained or retained. Compare their ranks and Euclidean
+  distances in the reference and each embedding.
+
 ## quadra 0.5.0
 
 - [`selected_rank_profiles()`](https://jlmelville.github.io/quadra/reference/selected_rank_profiles.md)

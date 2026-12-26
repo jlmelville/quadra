@@ -16,8 +16,8 @@
 - [Global
   preservation](https://jlmelville.github.io/quadra/articles/global-preservation.md):
 
-  Choose and interpret sampled metrics for global distance order,
-  association, distributions, and matched magnitudes.
+  Choose between Spearman and Pearson correlation, triplet accuracy and
+  fitted-scale stress.
 
 - [Label
   retrieval](https://jlmelville.github.io/quadra/articles/label-retrieval.md):
@@ -49,3 +49,9 @@
 
   Compare distance order and magnitude from nearby input pairs to the
   whole dataset.
+
+- [Comparing maps with local radius
+  correlation](https://jlmelville.github.io/quadra/articles/regional-spacing.md):
+
+  Compare how well PCA with and without scaling preserves relative
+  density in the iris data.

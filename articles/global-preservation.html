@@ -12,8 +12,8 @@
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Global preservation">
-<meta name="description" content="Choose and interpret sampled metrics for global distance order, association, distributions, and matched magnitudes.">
-<meta property="og:description" content="Choose and interpret sampled metrics for global distance order, association, distributions, and matched magnitudes.">
+<meta name="description" content="Choose between Spearman and Pearson correlation, triplet accuracy and fitted-scale stress.">
+<meta property="og:description" content="Choose between Spearman and Pearson correlation, triplet accuracy and fitted-scale stress.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -71,146 +71,264 @@
 
     
     
-<p>Use this guide to choose a sampled global-distance metric and compare
-embeddings on the same sampled relationships. For every metric here,
-<code>Xin</code> and <code>metric_in</code> define the reference
-geometry.</p>
+<p>Suppose you have a t-SNE and a UMAP of the same data. Which one does
+a better job of preserving the global structure?</p>
+<p>For the <strong>ordering of distances across the whole map</strong>,
+I’d use <strong>Spearman’s rank correlation</strong>. Take a sample of
+pairs of observations. Rank the pairs by distance in the input data and
+again on each map. Spearman’s correlation measures how well the two
+rankings agree.</p>
+<p>Use <strong>Pearson correlation</strong> if equal increases in input
+distance should give equal increases on the map. To check whether the
+distances themselves agree after a change of units, use <a href="#stress-after-fitting-one-scale">fitted-scale stress</a>.</p>
+<p>I’d use <strong>random triplet accuracy</strong> for a different
+question. Pick an observation and two others at random. How often does
+the closer of the two stay closer? Both distances start at the same
+point.</p>
+<div class="section level2">
+<h2 id="when-the-scores-disagree">When the scores disagree<a class="anchor" aria-label="anchor" href="#when-the-scores-disagree"></a>
+</h2>
+<p>Here are 80 points in four groups of 20. Map 1 moves B and C one unit
+to the right. Map 2 moves just C one unit to the left. The numbers are
+the distances between the group centers.</p>
+<p><img src="global-preservation_files/figure-html/gaps-1.png" class="r-plt" alt="Three rows of tick marks. From left to right the gaps between group centers are 2, 4 and 3 in the input, 3, 4 and 2 on map 1, and 2, 3 and 4 on map 2." width="100%"></p>
+<p>In the input, the gap between A and B is smaller than the gap between
+C and D. Map 1 reverses that order. But start from <strong>any</strong>
+point on map 1 and list the other 79 in order of increasing distance.
+The entire list is unchanged.</p>
+<p>Map 2 keeps the smaller gap on the left. Now B is closer to C than D
+is. A triplet starting in C can detect that change.</p>
+<p>Each map gets the same 100 random triplets per point. For Spearman’s
+correlation we can use all 3,160 pairs of points.</p>
 <table class="table">
-<colgroup>
-<col width="25%">
-<col width="25%">
-<col width="25%">
-<col width="25%">
-</colgroup>
 <thead><tr class="header">
-<th>Question</th>
-<th>Metric</th>
-<th>Better direction</th>
-<th>What is compared?</th>
+<th align="left"></th>
+<th align="right">Map 1</th>
+<th align="right">Map 2</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>Are anchored distance orderings retained?</td>
-<td><code><a href="../reference/random_triplet_accuracy.html">random_triplet_accuracy()</a></code></td>
-<td>Higher; 1 is perfect</td>
-<td>Which of two endpoints is closer to the same anchor</td>
+<td align="left">Triplet accuracy</td>
+<td align="right">1.000</td>
+<td align="right">0.967</td>
 </tr>
 <tr class="even">
-<td>Are sampled distances associated?</td>
-<td><code><a href="../reference/random_pair_distance_correlation.html">random_pair_distance_correlation()</a></code></td>
-<td>Higher; 1 is perfect positive association</td>
-<td>Matched input/output pairs, linearly (Pearson) or by rank
-(Spearman)</td>
-</tr>
-<tr class="odd">
-<td>Do sampled distance distributions have similar shapes?</td>
-<td><code><a href="../reference/random_pair_distance_emd.html">random_pair_distance_emd()</a></code></td>
-<td>Lower; 0 is perfect</td>
-<td>Marginal distributions, without preserving pair correspondence</td>
-</tr>
-<tr class="even">
-<td>Are matched sampled distance magnitudes close?</td>
-<td><code><a href="../reference/random_pair_distance_stress.html">random_pair_distance_stress()</a></code></td>
-<td>Lower; 0 is perfect</td>
-<td>The same input/output pairs after optional range scaling</td>
+<td align="left">Spearman</td>
+<td align="right">0.951</td>
+<td align="right">0.976</td>
 </tr>
 </tbody>
 </table>
-<p>Create reusable samples with <code><a href="../reference/sample_pairs.html">sample_pairs()</a></code> or
-<code><a href="../reference/sample_triplets.html">sample_triplets()</a></code> and supply them with <code>pairs</code>
-or <code>triplets</code>. Set <code>ret_extra = TRUE</code> to inspect
-the sampled comparisons behind a score.</p>
-<p>For example, reuse one pair sample to compare two embeddings on
-exactly the same input-space relationships:</p>
+<p><strong>Triplets favor map 1. Spearman favors map 2.</strong> Map 1
+reverses the order of AB and CD and also of AC and BD. Both reversals
+move distances up and down the ranked list, but neither can show up in a
+triplet. Map 2 only swaps BC and CD, which have C in common.</p>
+<p>How often does map 1 get the order right if we compare <em>any</em>
+two distances? Kendall’s tau compares each distance with every other
+distance, including AB with CD. On map 1, tau is 0.872. There are no
+ties here, so <code>(1 + tau) / 2</code> gives the fraction of
+comparisons that agree. That’s about 94%, even though map 1 gets every
+triplet right.</p>
+<p>In a rerun of the <a href="https://jlmelville.github.io/drnb/articles/umato-eval.html" class="external-link">drnb
+comparison of UMATO and t-SNE</a> on the 400 Olivetti face images, UMATO
+got 74% of all triplets right and t-SNE got 73%. Spearman’s correlation
+slightly favored t-SNE. I wouldn’t choose between those maps on the
+strength of a one-point lead that depends on which question I ask.</p>
+<p>If the relative sizes of two particular gaps matter, compare them
+directly in the input and on each map.</p>
+</div>
+<div class="section level2">
+<h2 id="comparing-two-maps">Comparing two maps<a class="anchor" aria-label="anchor" href="#comparing-two-maps"></a>
+</h2>
+<p>Let <code>x</code> be the original data and <code>tsne</code> and
+<code>umap</code> the two embeddings. Draw the pairs once so both maps
+get the same comparisons.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jlmelville.github.io/quadra/">quadra</a></span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">iris_x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span>, <span class="op">-</span><span class="fl">5</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="va">pca_unscaled</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">prcomp</a></span><span class="op">(</span><span class="va">iris_x</span>, rank. <span class="op">=</span> <span class="fl">2</span>, scale. <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span><span class="op">$</span><span class="va">x</span></span>
-<span><span class="va">pca_scaled</span> <span class="op">&lt;-</span> <span class="fu">stats</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">prcomp</a></span><span class="op">(</span><span class="va">iris_x</span>, rank. <span class="op">=</span> <span class="fl">2</span>, scale. <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">$</span><span class="va">x</span></span></code></pre></div>
+<span><span class="va">pair_score</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">y</span>, <span class="va">pairs</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/random_pair_distance_correlation.html">random_pair_distance_correlation</a></span><span class="op">(</span></span>
+<span>    <span class="va">x</span>,</span>
+<span>    <span class="va">y</span>,</span>
+<span>    pairs <span class="op">=</span> <span class="va">pairs</span>,</span>
+<span>    method <span class="op">=</span> <span class="st">"spearman"</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
-<span><span class="va">pair_plan</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sample_pairs.html">sample_pairs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">iris_x</span><span class="op">)</span>, n_pairs <span class="op">=</span> <span class="fl">1000</span><span class="op">)</span></span>
-<span><span class="va">distance_correlation</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  pca_unscaled <span class="op">=</span> <span class="fu"><a href="../reference/random_pair_distance_correlation.html">random_pair_distance_correlation</a></span><span class="op">(</span></span>
-<span>    <span class="va">iris_x</span>,</span>
-<span>    <span class="va">pca_unscaled</span>,</span>
-<span>    pairs <span class="op">=</span> <span class="va">pair_plan</span>,</span>
-<span>    n_threads <span class="op">=</span> <span class="fl">1</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  pca_scaled <span class="op">=</span> <span class="fu"><a href="../reference/random_pair_distance_correlation.html">random_pair_distance_correlation</a></span><span class="op">(</span></span>
-<span>    <span class="va">iris_x</span>,</span>
-<span>    <span class="va">pca_scaled</span>,</span>
-<span>    pairs <span class="op">=</span> <span class="va">pair_plan</span>,</span>
-<span>    n_threads <span class="op">=</span> <span class="fl">1</span></span>
-<span>  <span class="op">)</span></span>
+<span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sample_pairs.html">sample_pairs</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, <span class="fl">2000</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  tSNE <span class="op">=</span> <span class="fu">pair_score</span><span class="op">(</span><span class="va">x</span>, <span class="va">tsne</span>, <span class="va">pairs</span><span class="op">)</span>,</span>
+<span>  UMAP <span class="op">=</span> <span class="fu">pair_score</span><span class="op">(</span><span class="va">x</span>, <span class="va">umap</span>, <span class="va">pairs</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p>The map with the higher correlation better preserves the distance
+ranking. If the lead is small, try a fresh sample of pairs. If you’re
+choosing between methods, check that the lead holds up over several runs
+of t-SNE and UMAP too.</p>
+<details><summary>
+Reproduce the four-group example with the function above
+</summary><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span><span class="va">group</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">4</span>, each <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
+<span><span class="va">centers</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, <span class="fl">6</span>, <span class="fl">9</span><span class="op">)</span></span>
+<span><span class="va">noise</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">80</span>, <span class="op">-</span><span class="fl">0.2</span>, <span class="fl">0.2</span><span class="op">)</span></span>
+<span><span class="va">toy_x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="va">centers</span><span class="op">[</span><span class="va">group</span><span class="op">]</span> <span class="op">+</span> <span class="va">noise</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">map1</span> <span class="op">&lt;-</span> <span class="va">toy_x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span><span class="op">[</span><span class="va">group</span><span class="op">]</span></span>
+<span><span class="va">map2</span> <span class="op">&lt;-</span> <span class="va">toy_x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span>, <span class="op">-</span><span class="fl">1</span>, <span class="fl">0</span><span class="op">)</span><span class="op">[</span><span class="va">group</span><span class="op">]</span></span>
+<span><span class="va">all_pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/combn.html" class="external-link">combn</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">toy_x</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">toy_triplets</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sample_triplets.html">sample_triplets</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">toy_x</span><span class="op">)</span>,</span>
+<span>  n_triplets <span class="op">=</span> <span class="fl">100</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">signif</a></span><span class="op">(</span><span class="va">distance_correlation</span>, <span class="fl">5</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">## pca_unscaled   pca_scaled </span></span>
-<span><span class="co">##      0.99967      0.94536</span></span></code></pre>
-<p>On this fixed Iris pair sample, the unscaled PCA has the higher
-Pearson correlation, so its sampled output distances are more linearly
-associated with the corresponding input distances. This is evidence
-about these embeddings and this sample, not a universal ranking of
-scaled and unscaled PCA.</p>
+<span><span class="va">score</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">acc</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/random_triplet_accuracy.html">random_triplet_accuracy</a></span><span class="op">(</span></span>
+<span>    <span class="va">toy_x</span>,</span>
+<span>    <span class="va">y</span>,</span>
+<span>    triplets <span class="op">=</span> <span class="va">toy_triplets</span></span>
+<span>  <span class="op">)</span></span>
+<span>  <span class="va">rho</span> <span class="op">&lt;-</span> <span class="fu">pair_score</span><span class="op">(</span></span>
+<span>    <span class="va">toy_x</span>,</span>
+<span>    <span class="va">y</span>,</span>
+<span>    <span class="va">all_pairs</span></span>
+<span>  <span class="op">)</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>    <span class="st">"Triplet accuracy"</span> <span class="op">=</span> <span class="va">acc</span>,</span>
+<span>    Spearman <span class="op">=</span> <span class="va">rho</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span></span>
+<span>  <span class="st">"Map 1"</span> <span class="op">=</span> <span class="fu">score</span><span class="op">(</span><span class="va">map1</span><span class="op">)</span>,</span>
+<span>  <span class="st">"Map 2"</span> <span class="op">=</span> <span class="fu">score</span><span class="op">(</span><span class="va">map2</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">scores</span></span></code></pre></div>
+</details>
+</div>
 <div class="section level2">
 <h2 id="random-triplet-accuracy">Random Triplet Accuracy<a class="anchor" aria-label="anchor" href="#random-triplet-accuracy"></a>
 </h2>
-<p>Random triplet accuracy is the proportion of sampled anchored
-triplets whose input-space distance ordering is retained in the
-embedding. <a href="https://jmlr.org/papers/v22/20-1061.html" class="external-link">Wang and
-colleagues</a> use it to compare embeddings.</p>
-<p>Triplets with tied input-space distances are excluded from the
-denominator because they do not define a relative ordering. If no
-sampled input triplets define an ordering, the result is
-<code>NA_real_</code>.</p>
-<p>Detailed results contain the evaluated triplets and a row-aligned
-agreement vector; input-distance ties are <code>NA</code>. Reset the R
-seed and keep <code>n_threads</code> fixed to repeat implicit
-sampling.</p>
-<p>Use <code>by_anchor = TRUE</code> to see which observations retain
-their distance ordering. The summary includes sampled, defined, and
-agreeing comparison counts for every input row. Recover the overall
-accuracy by dividing total agreements by total defined comparisons.</p>
+<p><a href="https://jmlr.org/papers/v22/20-1061.html" class="external-link">Wang and
+colleagues</a> use random triplet accuracy to compare embeddings. As
+with pairs, give the maps the same sample. Here the sample size is per
+observation.</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">43</span><span class="op">)</span></span>
-<span><span class="va">triplet_summary</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/random_triplet_accuracy.html">random_triplet_accuracy</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span><span class="va">triplets</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sample_triplets.html">sample_triplets</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>,</span>
+<span>  n_triplets <span class="op">=</span> <span class="fl">5</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">accuracy</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/random_triplet_accuracy.html">random_triplet_accuracy</a></span><span class="op">(</span></span>
+<span>    <span class="va">x</span>,</span>
+<span>    <span class="va">y</span>,</span>
+<span>    triplets <span class="op">=</span> <span class="va">triplets</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  tSNE <span class="op">=</span> <span class="fu">accuracy</span><span class="op">(</span><span class="va">tsne</span><span class="op">)</span>,</span>
+<span>  UMAP <span class="op">=</span> <span class="fu">accuracy</span><span class="op">(</span><span class="va">umap</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<p><code><a href="../reference/random_triplet_accuracy.html">random_triplet_accuracy()</a></code> excludes ties in the input
+distances. If every input comparison is tied the result is
+<code>NA_real_</code>. With <code>ret_extra = TRUE</code>,
+<code>agreement</code> gives the result for each triplet, with
+<code>NA</code> for input ties. To repeat implicit sampling, reset the R
+seed and keep <code>n_threads</code> fixed.</p>
+<details><summary>
+Check the scores for individual starting points
+</summary><p>With <code>by_anchor = TRUE</code> you get the counts of sampled,
+defined and correct comparisons for each starting point. Here’s an
+example with a two-dimensional PCA of the iris data.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">iris_x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">iris</span><span class="op">[</span>, <span class="op">-</span><span class="fl">5</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="va">pca</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">prcomp</a></span><span class="op">(</span><span class="va">iris_x</span>, rank. <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">$</span><span class="va">x</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">43</span><span class="op">)</span></span>
+<span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/random_triplet_accuracy.html">random_triplet_accuracy</a></span><span class="op">(</span></span>
 <span>  <span class="va">iris_x</span>,</span>
-<span>  <span class="va">pca_unscaled</span>,</span>
+<span>  <span class="va">pca</span>,</span>
 <span>  n_triplets <span class="op">=</span> <span class="fl">64</span>,</span>
 <span>  by_anchor <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">triplet_summary</span><span class="op">$</span><span class="va">by_anchor</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##   anchor n_sampled n_defined n_agree accuracy</span></span>
-<span><span class="co">## 1      1        64        64      63 0.984375</span></span>
-<span><span class="co">## 2      2        64        64      63 0.984375</span></span>
-<span><span class="co">## 3      3        64        64      64 1.000000</span></span>
-<span><span class="co">## 4      4        64        64      64 1.000000</span></span>
-<span><span class="co">## 5      5        64        64      64 1.000000</span></span>
-<span><span class="co">## 6      6        64        64      63 0.984375</span></span></code></pre>
+<span><span class="va">anchors</span> <span class="op">&lt;-</span> <span class="va">result</span><span class="op">$</span><span class="va">by_anchor</span></span>
+<span><span class="fu">knitr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/knitr/man/kable.html" class="external-link">kable</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">anchors</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<table class="table">
+<thead><tr class="header">
+<th align="right">anchor</th>
+<th align="right">n_sampled</th>
+<th align="right">n_defined</th>
+<th align="right">n_agree</th>
+<th align="right">accuracy</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="right">1</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">63</td>
+<td align="right">0.984375</td>
+</tr>
+<tr class="even">
+<td align="right">2</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">63</td>
+<td align="right">0.984375</td>
+</tr>
+<tr class="odd">
+<td align="right">3</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">1.000000</td>
+</tr>
+<tr class="even">
+<td align="right">4</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">1.000000</td>
+</tr>
+<tr class="odd">
+<td align="right">5</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">1.000000</td>
+</tr>
+<tr class="even">
+<td align="right">6</td>
+<td align="right">64</td>
+<td align="right">64</td>
+<td align="right">63</td>
+<td align="right">0.984375</td>
+</tr>
+</tbody>
+</table>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/with.html" class="external-link">with</a></span><span class="op">(</span><span class="va">triplet_summary</span><span class="op">$</span><span class="va">by_anchor</span>, <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">n_agree</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">n_defined</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">anchors</span><span class="op">$</span><span class="va">n_agree</span><span class="op">)</span> <span class="op">/</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">anchors</span><span class="op">$</span><span class="va">n_defined</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 0.9791515</span></span></code></pre>
-<p>For an anchor map, increase the number of comparisons and check
-whether the pattern holds with another sample. Reuse the same triplets
-across embeddings so each comparison uses the same endpoints. <a href="mnist-pca-umap.html#check-distance-ordering-from-each-anchor">MNIST
+<p>For a map of these scores, sample more triplets per observation and
+check whether the pattern holds with another sample. <a href="mnist-pca-umap.html#check-distance-ordering-from-each-anchor">MNIST
 example</a></p>
+</details>
 </div>
 <div class="section level2">
 <h2 id="random-pair-distance-correlation">Random Pair Distance Correlation<a class="anchor" aria-label="anchor" href="#random-pair-distance-correlation"></a>
 </h2>
-<p><code><a href="../reference/random_pair_distance_correlation.html">random_pair_distance_correlation()</a></code> measures Pearson
-correlation between matched input and output distances by default. Set
-<code>method = "spearman"</code> to compare their ranks. <a href="https://doi.org/10.1038/nbt.4314" class="external-link">Becht and colleagues</a>
+<p>The default for <code><a href="../reference/random_pair_distance_correlation.html">random_pair_distance_correlation()</a></code> is
+Pearson correlation. Stretching just the longest distances can lower
+Pearson’s correlation while leaving Spearman’s at 1.</p>
+<p><a href="https://doi.org/10.1038/nbt.4314" class="external-link">Becht and colleagues</a>
 compared distances when evaluating UMAP. The sampled Spearman comparison
 draws on <a href="https://github.com/jlmelville/drnb" class="external-link">drnb</a>.</p>
-<p>Correlation, EMD and stress all use squared Euclidean distances in
-both spaces by default. For ordinary Euclidean distances, set
-<code>metric_in = "euclidean"</code> and
-<code>metric_out = "euclidean"</code>. Keep the same <code>pairs</code>
-when you compare the two choices. Squaring distances can change Pearson
-correlation. Spearman correlation stays the same if the ranks and ties
-stay the same.</p>
+<p><code>Xin</code> and <code>metric_in</code> define the reference
+geometry. Pair correlation, EMD and stress use Euclidean distances in
+both spaces by default. To reproduce the defaults in quadra 0.5.0 and
+earlier, set <code>metric_in = "sqeuclidean"</code> and
+<code>metric_out = "sqeuclidean"</code>. Squaring distances can change
+Pearson’s correlation. Spearman’s stays the same if the ranks and ties
+are unchanged.</p>
 </div>
 <div class="section level2">
 <h2 id="earth-movers-distance">Earth-Mover’s Distance<a class="anchor" aria-label="anchor" href="#earth-movers-distance"></a>
@@ -224,7 +342,8 @@ is available.</p>
 <p>EMD compares the sorted distances, so changing which pair has which
 distance leaves EMD unchanged. By default, EMD and stress scale each
 distance vector to <code>[0, 1]</code> using its own minimum and
-maximum. Squaring the distances can still change both scores.</p>
+maximum. For both, lower is better. Squaring the distances can still
+change both scores.</p>
 </div>
 <div class="section level2">
 <h2 id="random-pair-distance-stress">Random Pair Distance Stress<a class="anchor" aria-label="anchor" href="#random-pair-distance-stress"></a>
@@ -250,21 +369,17 @@ all six unordered distances stays identical.</p>
 <code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">1</span>, <span class="fl">4</span>, <span class="fl">10</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">y</span> <span class="op">&lt;-</span> <span class="va">x</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">4</span>, <span class="fl">3</span>, <span class="fl">2</span><span class="op">)</span>, , drop <span class="op">=</span> <span class="cn">FALSE</span><span class="op">]</span></span>
 <span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/combn.html" class="external-link">combn</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span><span class="va">metrics</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
 <span>  emd <span class="op">=</span> <span class="fu"><a href="../reference/random_pair_distance_emd.html">random_pair_distance_emd</a></span><span class="op">(</span></span>
 <span>    <span class="va">x</span>,</span>
 <span>    <span class="va">y</span>,</span>
 <span>    pairs <span class="op">=</span> <span class="va">pairs</span>,</span>
-<span>    metric_in <span class="op">=</span> <span class="st">"euclidean"</span>,</span>
-<span>    metric_out <span class="op">=</span> <span class="st">"euclidean"</span>,</span>
 <span>    range_scale <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span>  <span class="op">)</span>,</span>
 <span>  stress <span class="op">=</span> <span class="fu"><a href="../reference/random_pair_distance_stress.html">random_pair_distance_stress</a></span><span class="op">(</span></span>
 <span>    <span class="va">x</span>,</span>
 <span>    <span class="va">y</span>,</span>
 <span>    pairs <span class="op">=</span> <span class="va">pairs</span>,</span>
-<span>    metric_in <span class="op">=</span> <span class="st">"euclidean"</span>,</span>
-<span>    metric_out <span class="op">=</span> <span class="st">"euclidean"</span>,</span>
 <span>    range_scale <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span>  <span class="op">)</span>,</span>
 <span>  neighbor_overlap <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="fu"><a href="../reference/nbr_pres.html">nbr_pres</a></span><span class="op">(</span></span>
@@ -272,9 +387,12 @@ all six unordered distances stays identical.</p>
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/dist.html" class="external-link">dist</a></span><span class="op">(</span><span class="va">y</span><span class="op">)</span><span class="op">)</span>,</span>
 <span>    k <span class="op">=</span> <span class="fl">1</span></span>
 <span>  <span class="op">)</span><span class="op">)</span></span>
-<span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##              emd           stress neighbor_overlap </span></span>
-<span><span class="co">##         0.000000         5.477226         0.000000</span></span></code></pre>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="va">metrics</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##                   [,1]</span></span>
+<span><span class="co">## emd              0.000</span></span>
+<span><span class="co">## stress           5.477</span></span>
+<span><span class="co">## neighbor_overlap 0.000</span></span></code></pre>
 <p>EMD is zero. Matched distances change, giving an RMSE of about 5.48,
 and every observation loses its original nearest neighbor. With a random
 subset of pairs, the two sets of distances may differ even though the
@@ -283,36 +401,41 @@ complete distributions agree.</p>
 <div class="section level2">
 <h2 id="stress-after-fitting-one-scale">Stress After Fitting One Scale<a class="anchor" aria-label="anchor" href="#stress-after-fitting-one-scale"></a>
 </h2>
-<p>What happens if you let the embedding choose its units? <a href="https://arxiv.org/abs/2408.07724" class="external-link">Smelser, Miller and Kobourov</a>
-fit one multiplier to the output distances. <a href="https://github.com/toorpia/dr-fidelity-benchmark" class="external-link">Takaeda’s
-benchmark</a> fits it separately for each input-distance band. Try the
-full band on a small example. The three distances from the first point
-change from <code>1, 2, 3</code> to <code>2, 3, 4</code>.</p>
+<p>Suppose the Euclidean distances from one point to three others change
+from <code>1, 2, 3</code> to <code>2, 3, 4</code>. Spearman’s
+correlation is 1 because the order is unchanged. Pearson’s is also 1
+because the distances still increase in equal steps. But can we recover
+the original distances by multiplying the map distances by a single
+number?</p>
+<p><a href="https://arxiv.org/abs/2408.07724" class="external-link">Smelser, Miller and
+Kobourov</a> fit one multiplier to the output distances. <a href="https://github.com/toorpia/dr-fidelity-benchmark" class="external-link">Takaeda’s
+benchmark</a> fits it separately for each input-distance band. Here
+<code>bands = 1</code> uses all three pairs.</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span></span>
 <span><span class="va">y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">2</span>, <span class="fl">3</span>, <span class="fl">4</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">2</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  range_scaled_rmse <span class="op">=</span> <span class="fu"><a href="../reference/random_pair_distance_stress.html">random_pair_distance_stress</a></span><span class="op">(</span></span>
-<span>    <span class="va">x</span>,</span>
-<span>    <span class="va">y</span>,</span>
-<span>    pairs <span class="op">=</span> <span class="va">pairs</span>,</span>
-<span>    metric_in <span class="op">=</span> <span class="st">"euclidean"</span>,</span>
-<span>    metric_out <span class="op">=</span> <span class="st">"euclidean"</span></span>
-<span>  <span class="op">)</span>,</span>
-<span>  fitted_scale_stress <span class="op">=</span> <span class="fu"><a href="../reference/random_pair_distance_band_profile.html">random_pair_distance_band_profile</a></span><span class="op">(</span></span>
+<span><span class="va">rmse</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/random_pair_distance_stress.html">random_pair_distance_stress</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  <span class="va">y</span>,</span>
+<span>  pairs <span class="op">=</span> <span class="va">pairs</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">profile</span> <span class="op">&lt;-</span></span>
+<span>  <span class="fu"><a href="../reference/random_pair_distance_band_profile.html">random_pair_distance_band_profile</a></span><span class="op">(</span></span>
 <span>    <span class="va">x</span>,</span>
 <span>    <span class="va">y</span>,</span>
 <span>    pairs <span class="op">=</span> <span class="va">pairs</span>,</span>
 <span>    bands <span class="op">=</span> <span class="fl">1</span></span>
-<span>  <span class="op">)</span><span class="op">$</span><span class="va">normalized_stress</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  range_scaled <span class="op">=</span> <span class="va">rmse</span>,</span>
+<span>  fitted <span class="op">=</span> <span class="va">profile</span><span class="op">$</span><span class="va">normalized_stress</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##   range_scaled_rmse fitted_scale_stress </span></span>
-<span><span class="co">##           0.0000000           0.1215661</span></span></code></pre>
+<pre><code><span><span class="co">## range_scaled       fitted </span></span>
+<span><span class="co">##    0.0000000    0.1215661</span></span></code></pre>
 <p>Range scaling takes both sets of distances to <code>0, 0.5, 1</code>,
-giving zero error. Now try to do the same with a single multiplier.
-Halving the output distances fixes the first pair, but it sends the
-third distance to 2 when the target was 3. Even the best multiplier
+giving zero error. Halving the map distances fixes the first pair but
+sends the third distance to 2 instead of 3. Even the best multiplier
 leaves a fitted-scale stress of about 0.122. <a href="distance-band-fidelity.html">Try the same comparison on short
 distances</a>.</p>
 </div>
@@ -329,33 +452,33 @@ match. This example compares three equidistant observations with a
 collapsed embedding:</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">equidistant</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fl">3</span><span class="op">)</span></span>
-<span><span class="va">collapsed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, nrow <span class="op">=</span> <span class="fl">3</span>, ncol <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
-<span><span class="va">collapse_pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">2L</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">3L</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2L</span>, <span class="fl">3L</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">collapse_stress</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/random_pair_distance_stress.html">random_pair_distance_stress</a></span><span class="op">(</span></span>
+<span><span class="va">collapsed</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="va">collapse_pairs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/combn.html" class="external-link">combn</a></span><span class="op">(</span><span class="fl">3</span>, <span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">s</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/random_pair_distance_stress.html">random_pair_distance_stress</a></span><span class="op">(</span></span>
 <span>  <span class="va">equidistant</span>,</span>
 <span>  <span class="va">collapsed</span>,</span>
 <span>  pairs <span class="op">=</span> <span class="va">collapse_pairs</span>,</span>
 <span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
-<span>  scaled_stress <span class="op">=</span> <span class="va">collapse_stress</span><span class="op">$</span><span class="va">stress</span>,</span>
-<span>  scaled_emd <span class="op">=</span> <span class="fu"><a href="../reference/random_pair_distance_emd.html">random_pair_distance_emd</a></span><span class="op">(</span></span>
+<span>  scaled_stress <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">stress</span>,</span>
+<span>  emd <span class="op">=</span> <span class="fu"><a href="../reference/random_pair_distance_emd.html">random_pair_distance_emd</a></span><span class="op">(</span></span>
 <span>    <span class="va">equidistant</span>,</span>
 <span>    <span class="va">collapsed</span>,</span>
 <span>    pairs <span class="op">=</span> <span class="va">collapse_pairs</span></span>
 <span>  <span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">## scaled_stress    scaled_emd </span></span>
+<pre><code><span><span class="co">## scaled_stress           emd </span></span>
 <span><span class="co">##             0             0</span></span></code></pre>
 <div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span></span>
-<span>  input_distance <span class="op">=</span> <span class="va">collapse_stress</span><span class="op">$</span><span class="va">distance_in</span>,</span>
-<span>  output_distance <span class="op">=</span> <span class="va">collapse_stress</span><span class="op">$</span><span class="va">distance_out</span></span>
+<span>  input_distance <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">distance_in</span>,</span>
+<span>  output_distance <span class="op">=</span> <span class="va">s</span><span class="op">$</span><span class="va">distance_out</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   input_distance output_distance</span></span>
-<span><span class="co">## 1              2               0</span></span>
-<span><span class="co">## 2              2               0</span></span>
-<span><span class="co">## 3              2               0</span></span></code></pre>
+<span><span class="co">## 1       1.414214               0</span></span>
+<span><span class="co">## 2       1.414214               0</span></span>
+<span><span class="co">## 3       1.414214               0</span></span></code></pre>
 <p>The raw distances in the detailed result expose the collapse: every
 output distance is zero while the input distances are positive. Inspect
 these magnitudes or coordinate spread alongside preservation scores. For

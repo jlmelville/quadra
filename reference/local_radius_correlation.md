@@ -1,9 +1,9 @@
 # Local Radius Correlation
 
 Compares the local scale around each observation in the input data and
-output embedding. The local scale is summarized from nearest-neighbor
-distances, either as the distance to the `k`th nearest non-self neighbor
-or as the mean distance to the first `k` nearest non-self neighbors.
+embedding. For coordinates, the default is Spearman's correlation
+between Euclidean distances to the `k`th nearest non-self neighbor in
+each space.
 
 ## Usage
 
@@ -16,9 +16,9 @@ local_radius_correlation(
   method = c("spearman", "pearson"),
   log = FALSE,
   nn_method_in = "nnd",
-  metric_in = "sqeuclidean",
+  metric_in = "euclidean",
   nn_method_out = "brute",
-  metric_out = "sqeuclidean",
+  metric_out = "euclidean",
   is_transposed = FALSE,
   n_threads = 0,
   verbose = FALSE,
@@ -65,7 +65,8 @@ local_radius_correlation(
 
 - log:
 
-  if `TRUE`, calculate the correlation on log local radii.
+  if `TRUE`, log the radii or mean distances before calculating the
+  correlation.
 
 - nn_method_in:
 
@@ -145,10 +146,8 @@ containing:
 
 - `lrc`: the vector of local radius correlations.
 
-- `scale_in`: a matrix of input local scale values, one column per `k`.
-
-- `scale_out`: a matrix of output local scale values, one column per
-  `k`.
+- `scale_in` and `scale_out`: matrices of the radii or mean distances
+  used in the correlation, one column per `k`, logged if `log = TRUE`.
 
 ## Details
 
@@ -159,19 +158,11 @@ complements
 [`nn_preservation()`](https://jlmelville.github.io/quadra/reference/nn_preservation.md),
 which measures whether neighbor identities are preserved.
 
-`Xin` and `Xout` can be raw observation matrices or pre-computed nearest
-neighbor graphs. Unlike
-[`nn_preservation()`](https://jlmelville.github.io/quadra/reference/nn_preservation.md),
-supplied nearest-neighbor graphs must contain a `dist` matrix as well as
-an `idx` matrix because this metric uses neighbor distances. Graphs
-calculated by this function are self-excluded. Older cached
-self-inclusive graphs are detected and stripped with a warning.
-
-Supplied graph distances must align with their indices and be ordered
-nearest-first. Supported sparse inputs pass through to `rnndescent`.
-
-Squared Euclidean preserves neighbor order but changes the distance
-magnitudes used by this metric, so its result can differ from Euclidean.
+To use the defaults from quadra 0.5.0 and earlier with coordinates, set
+`metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`. Squaring
+can change Pearson correlation and the ranking of mean distances. It
+preserves the ranks of individual radii when neighbors and ties stay the
+same.
 
 If either local-radius vector is constant, the correlation is undefined
 and the corresponding result is `NA_real_`. If `log = TRUE`, all
@@ -182,6 +173,30 @@ comparison.
 With cosine or correlation distance, rounding can make some zero radii
 positive and produce a correlation even when all radii should be zero.
 Use `ret_extra = TRUE` to inspect `scale_in` and `scale_out`.
+
+## Reusing neighbor graphs
+
+A supplied graph must contain matching `idx` and `dist` matrices in
+nearest-first order. Quadra uses the stored distances as supplied. It
+ignores `metric_in` for a graph supplied as `Xin` and `metric_out` for a
+graph supplied as `Xout`. Either argument can still be coordinates.
+
+[`nn_preservation()`](https://jlmelville.github.io/quadra/reference/nn_preservation.md)
+and
+[`mutual_neighbor_correlation()`](https://jlmelville.github.io/quadra/reference/mutual_neighbor_correlation.md)
+store squared Euclidean distances by default. To reuse their graphs with
+ordinary distances, request `metric_in = "euclidean"` and
+`metric_out = "euclidean"` when building the graphs. With
+`statistic = "mean"`, quadra averages the stored distances, so a graph
+of squared distances gives a mean of squares.
+
+Generated graphs exclude self-neighbors. Quadra removes self-neighbors
+from supplied graphs with a warning.
+
+## Raw Input Handling
+
+Nonnumeric data-frame columns are ignored. Supported sparse matrices are
+passed to `rnndescent` without densification.
 
 ## Scaling
 

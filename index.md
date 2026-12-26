@@ -81,10 +81,11 @@ rbind(pca = score_map(iris_pca), scaled_pca = score_map(iris_scaled))
 
 Higher `nnp5` means more neighbors retained. Higher triplet accuracy
 means the map more often preserves which of two flowers is closer to a
-third. Lower stress means the matched distances agree more closely. Here
-stress uses squared Euclidean distances, scaled separately to the range
-0 to 1 in each space. With this reference and these samples, unscaled
-PCA does better on all three measures.
+third. Lower stress means the matched distances agree more closely.
+Stress uses Euclidean distances by default in the development version
+and squared Euclidean distances in quadra 0.5.0. Both versions scale
+distances separately to the range 0 to 1 in each space. With these
+samples, unscaled PCA does better on all three measures.
 
 ## Learn More
 
@@ -112,6 +113,9 @@ For a worked example, pick the question closest to yours.
 - How can two clouds merge while their short distances still look
   perfect? [Compare the
   bands](https://jlmelville.github.io/quadra/articles/distance-band-fidelity.html).
+- How does scaling before PCA affect density preservation? [Compare the
+  two Iris PCA
+  maps](https://jlmelville.github.io/quadra/articles/regional-spacing.html).
 
 ## Acknowledgments
 

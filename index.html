@@ -107,7 +107,7 @@
 <span>  <span class="op">)</span></span>
 <span><span class="op">}</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span>pca <span class="op">=</span> <span class="fu">score_map</span><span class="op">(</span><span class="va">iris_pca</span><span class="op">)</span>, scaled_pca <span class="op">=</span> <span class="fu">score_map</span><span class="op">(</span><span class="va">iris_scaled</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<p>Higher <code>nnp5</code> means more neighbors retained. Higher triplet accuracy means the map more often preserves which of two flowers is closer to a third. Lower stress means the matched distances agree more closely. Here stress uses squared Euclidean distances, scaled separately to the range 0 to 1 in each space. With this reference and these samples, unscaled PCA does better on all three measures.</p>
+<p>Higher <code>nnp5</code> means more neighbors retained. Higher triplet accuracy means the map more often preserves which of two flowers is closer to a third. Lower stress means the matched distances agree more closely. Stress uses Euclidean distances by default in the development version and squared Euclidean distances in quadra 0.5.0. Both versions scale distances separately to the range 0 to 1 in each space. With these samples, unscaled PCA does better on all three measures.</p>
 </div>
 <div class="section level2">
 <h2 id="learn-more">Learn More<a class="anchor" aria-label="anchor" href="#learn-more"></a>
@@ -119,6 +119,7 @@
 <li>What happens to the scores when two digits set the scale of a map? <a href="https://jlmelville.github.io/quadra/articles/ltsa-map-spread.html">Compare two LTSA fits</a>.</li>
 <li>Should a map preserve distances across a fold or along the sheet? <a href="https://jlmelville.github.io/quadra/articles/reference-geometry.html">Unroll a Swiss roll</a>.</li>
 <li>How can two clouds merge while their short distances still look perfect? <a href="https://jlmelville.github.io/quadra/articles/distance-band-fidelity.html">Compare the bands</a>.</li>
+<li>How does scaling before PCA affect density preservation? <a href="https://jlmelville.github.io/quadra/articles/regional-spacing.html">Compare the two Iris PCA maps</a>.</li>
 </ul>
 </div>
 <div class="section level2">

@@ -7,7 +7,14 @@ then release the ranks before moving to the next query.
 ## Usage
 
 ``` r
-exact_rank_profiles(Xin, embeddings, k, mrre = FALSE, query_rows = NULL)
+exact_rank_profiles(
+  Xin,
+  embeddings,
+  k,
+  mrre = FALSE,
+  query_rows = NULL,
+  edges = FALSE
+)
 ```
 
 ## Arguments
@@ -40,6 +47,11 @@ exact_rank_profiles(Xin, embeddings, k, mrre = FALSE, query_rows = NULL)
   query still ranks all other observations, including rows outside the
   selection.
 
+- edges:
+
+  Include individual neighbor ranks and distances in each embedding's
+  result?
+
 ## Value
 
 A list in embedding order, retaining the names of `embeddings`. Each
@@ -52,6 +64,13 @@ selected reference row names. Column means summarize the selected
 queries. With `mrre = TRUE`, each entry also contains `mrre_input` and
 `mrre_output` matrices at the requested sizes. Smaller errors indicate
 better rank preservation.
+
+With `edges = TRUE`, each entry includes an `edges` data frame in query
+order, then increasing neighbor index. The columns `query` and
+`neighbor` are one-based row positions in the original data. The
+remaining columns give the neighbor's ranks (`rank_in`, `rank_out`) and
+unscaled Euclidean distances (`distance_in`, `distance_out`) from the
+query in each space.
 
 ## Details
 
@@ -70,6 +89,19 @@ through `k`. Identical rankings give zero and reversed rankings give
 one. For large neighborhoods, other permutations can exceed one under
 this normalization.
 
+## Which neighbors moved?
+
+With `edges = TRUE`, follow each directed edge from a query to a
+neighbor among the first `max(k)` in either space. Each edge appears
+once, even if you ask for several sizes. Both ranks use the full
+candidate pool.
+
+At size `k`, a lost neighbor has `rank_in <= k` and `rank_out > k`. It
+contributes `rank_out - k` to the continuity penalty. A new neighbor has
+`rank_out <= k` and `rank_in > k`. It contributes `rank_in - k` to the
+trustworthiness penalty. Retained neighbors can change rank without
+incurring either penalty.
+
 ## Scaling
 
 Keep all `N` rows of the coordinates. Each of `q` selected queries
@@ -77,7 +109,8 @@ computes and sorts `N - 1` distances per space. Scoring all rows
 requires quadratic distance work, and wide inputs make each distance
 more expensive. Temporary rank workspace grows linearly with `N`. Output
 size grows with the number of queries, requested neighborhood sizes, and
-embeddings.
+embeddings. Each optional edge table has between `q * max(k)` and
+`2 * q * max(k)` rows.
 
 For a large-data audit, sample `query_rows` and reuse them for every
 embedding. Each score is exact for its query against the full pool. The
@@ -90,6 +123,10 @@ scores.
 Venna and Kaski (2001) give the rank penalties for trustworthiness and
 continuity.
 [doi:10.1007/3-540-44668-0_68](https://doi.org/10.1007/3-540-44668-0_68)
+
+Colange, Vuillon, Lespinats and Dutykh (2022) use the penalties on
+individual directed edges to interpret embeddings in MING.
+[doi:10.1177/14738716221079589](https://doi.org/10.1177/14738716221079589)
 
 Lee et al. (2013) define RNX. Lee, Peluffo-Ordóñez and Verleysen (2015)
 summarize the curve with weights proportional to `1 / k`.
@@ -124,4 +161,14 @@ spot <- exact_rank_profiles(x, list(PCA = y), k = 5, query_rows = queries)
 colMeans(spot$PCA$curve) # 30 queries, 149 candidates per query
 #>      rnx5 
 #> 0.6412963 
+# Where did each flower's closest neighbor end up?
+p <- exact_rank_profiles(x, list(PCA = y), k = 5, query_rows = 1:5, edges = TRUE)
+e <- p$PCA$edges
+e[e$rank_in == 1, ]
+#>    query neighbor rank_in rank_out distance_in distance_out
+#> 2      1       18       1        1   0.1000000   0.03661537
+#> 12     2       35       1        5   0.1414214   0.09519592
+#> 19     3       48       1        2   0.1414214   0.09665103
+#> 26     4       48       1        3   0.1414214   0.13046909
+#> 31     5       38       1        5   0.1414214   0.09249970
 ```

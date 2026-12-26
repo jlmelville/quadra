@@ -52,7 +52,14 @@ release the ranks before moving to the next query.</p>
 
     <div class="section level2">
     <h2 id="ref-usage">Usage<a class="anchor" aria-label="anchor" href="#ref-usage"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">exact_rank_profiles</span><span class="op">(</span><span class="va">Xin</span>, <span class="va">embeddings</span>, <span class="va">k</span>, mrre <span class="op">=</span> <span class="cn">FALSE</span>, query_rows <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span></code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="fu">exact_rank_profiles</span><span class="op">(</span></span>
+<span>  <span class="va">Xin</span>,</span>
+<span>  <span class="va">embeddings</span>,</span>
+<span>  <span class="va">k</span>,</span>
+<span>  mrre <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  query_rows <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  edges <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div class="section level2">
@@ -86,6 +93,11 @@ neighbors and output neighbors? Defaults to <code>FALSE</code>.</p></dd>
 rows. Each query still ranks all other observations, including rows
 outside the selection.</p></dd>
 
+
+<dt id="arg-edges">edges<a class="anchor" aria-label="anchor" href="#arg-edges"></a></dt>
+<dd><p>Include individual neighbor ranks and distances in each
+embedding's result?</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -99,6 +111,11 @@ Rows retain the selected reference row names. Column
 means summarize the selected queries. With <code>mrre = TRUE</code>, each
 entry also contains <code>mrre_input</code> and <code>mrre_output</code> matrices at the
 requested sizes. Smaller errors indicate better rank preservation.</p>
+<p>With <code>edges = TRUE</code>, each entry includes an <code>edges</code> data frame in query
+order, then increasing neighbor index. The columns <code>query</code> and <code>neighbor</code>
+are one-based row positions in the original data. The remaining columns
+give the neighbor's ranks (<code>rank_in</code>, <code>rank_out</code>) and unscaled Euclidean
+distances (<code>distance_in</code>, <code>distance_out</code>) from the query in each space.</p>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -113,6 +130,19 @@ Identical rankings give zero and reversed rankings give one. For large
 neighborhoods, other permutations can exceed one under this normalization.</p>
     </div>
     <div class="section level2">
+    <h2 id="which-neighbors-moved-">Which neighbors moved?<a class="anchor" aria-label="anchor" href="#which-neighbors-moved-"></a></h2>
+
+
+<p>With <code>edges = TRUE</code>, follow each directed edge from a query to a neighbor
+among the first <code>max(k)</code> in either space. Each edge appears once, even if
+you ask for several sizes. Both ranks use the full candidate pool.</p>
+<p>At size <code>k</code>, a lost neighbor has <code>rank_in &lt;= k</code> and <code>rank_out &gt; k</code>.
+It contributes <code>rank_out - k</code> to the continuity penalty. A new neighbor
+has <code>rank_out &lt;= k</code> and <code>rank_in &gt; k</code>. It contributes <code>rank_in - k</code> to
+the trustworthiness penalty. Retained neighbors can change rank without
+incurring either penalty.</p>
+    </div>
+    <div class="section level2">
     <h2 id="scaling">Scaling<a class="anchor" aria-label="anchor" href="#scaling"></a></h2>
 
 
@@ -120,7 +150,8 @@ neighborhoods, other permutations can exceed one under this normalization.</p>
 and sorts <code>N - 1</code> distances per space. Scoring all rows requires quadratic
 distance work, and wide inputs make each distance more expensive. Temporary
 rank workspace grows linearly with <code>N</code>. Output size grows with the number
-of queries, requested neighborhood sizes, and embeddings.</p>
+of queries, requested neighborhood sizes, and embeddings.
+Each optional edge table has between <code>q * max(k)</code> and <code>2 * q * max(k)</code> rows.</p>
 <p>For a large-data audit, sample <code>query_rows</code> and reuse them for every
 embedding. Each score is exact for its query against the full pool. The
 column means summarize the sampled queries. Slicing <code>Xin</code> and the embeddings
@@ -130,6 +161,9 @@ before the call changes the candidate pool and can change the scores.</p>
     <h2 id="references">References<a class="anchor" aria-label="anchor" href="#references"></a></h2>
     <p>Venna and Kaski (2001) give the rank penalties for
 trustworthiness and continuity. <a href="https://doi.org/10.1007/3-540-44668-0_68" class="external-link">doi:10.1007/3-540-44668-0_68</a></p>
+<p>Colange, Vuillon, Lespinats and Dutykh (2022) use the penalties on
+individual directed edges to interpret embeddings in MING.
+<a href="https://doi.org/10.1177/14738716221079589" class="external-link">doi:10.1177/14738716221079589</a></p>
 <p>Lee et al. (2013) define RNX. Lee, Peluffo-Ordóñez and Verleysen (2015)
 summarize the curve with weights proportional to <code>1 / k</code>.
 <a href="https://doi.org/10.1016/j.neucom.2012.12.036" class="external-link">doi:10.1016/j.neucom.2012.12.036</a>
@@ -160,6 +194,16 @@ neighbors and selected neighborhood sizes matter.</p></div>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colMeans</a></span><span class="op">(</span><span class="va">spot</span><span class="op">$</span><span class="va">PCA</span><span class="op">$</span><span class="va">curve</span><span class="op">)</span> <span class="co"># 30 queries, 149 candidates per query</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>      rnx5 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 0.6412963 </span>
+<span class="r-in"><span><span class="co"># Where did each flower's closest neighbor end up?</span></span></span>
+<span class="r-in"><span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu">exact_rank_profiles</span><span class="op">(</span><span class="va">x</span>, <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>PCA <span class="op">=</span> <span class="va">y</span><span class="op">)</span>, k <span class="op">=</span> <span class="fl">5</span>, query_rows <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span>, edges <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="va">e</span> <span class="op">&lt;-</span> <span class="va">p</span><span class="op">$</span><span class="va">PCA</span><span class="op">$</span><span class="va">edges</span></span></span>
+<span class="r-in"><span><span class="va">e</span><span class="op">[</span><span class="va">e</span><span class="op">$</span><span class="va">rank_in</span> <span class="op">==</span> <span class="fl">1</span>, <span class="op">]</span></span></span>
+<span class="r-out co"><span class="r-pr">#&gt;</span>    query neighbor rank_in rank_out distance_in distance_out</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 2      1       18       1        1   0.1000000   0.03661537</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 12     2       35       1        5   0.1414214   0.09519592</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 19     3       48       1        2   0.1414214   0.09665103</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 26     4       48       1        3   0.1414214   0.13046909</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> 31     5       38       1        5   0.1414214   0.09249970</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

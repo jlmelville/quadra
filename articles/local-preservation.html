@@ -344,13 +344,11 @@ map</a></p>
 <div class="section level2">
 <h2 id="local-radius-correlation">Local Radius Correlation<a class="anchor" aria-label="anchor" href="#local-radius-correlation"></a>
 </h2>
-<p>Nearest neighbor preservation asks whether the same observations
-remain nearby. <code><a href="../reference/local_radius_correlation.html">local_radius_correlation()</a></code> asks a different
-local-scale question: do points in dense or sparse regions of the input
-data still have relatively small or large nearest-neighbor radii in the
-embedding? <a href="https://doi.org/10.1038/s41587-020-00801-7" class="external-link">Narayan,
-Berger and Cho</a> compare local radii when assessing density
-preservation.</p>
+<p>Do points in dense regions of the input data still have small radii
+on the map? By default, <code><a href="../reference/local_radius_correlation.html">local_radius_correlation()</a></code> compares
+the Euclidean distances to each point’s <code>k</code>th nearest
+neighbor using Spearman’s rank correlation. <a href="https://doi.org/10.1038/s41587-020-00801-7" class="external-link">Narayan, Berger and
+Cho</a> compare local radii when assessing density preservation.</p>
 <div class="sourceCode" id="cb17"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">radius_scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/local_radius_correlation.html">local_radius_correlation</a></span><span class="op">(</span></span>
 <span>  <span class="va">iris_x</span>,</span>
@@ -363,28 +361,30 @@ preservation.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">radius_scores</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## lrc15 lrc30 </span></span>
 <span><span class="co">## 0.893 0.940</span></span></code></pre>
-<p>The strong positive correlations show that observations with
-relatively small or large input-space radii tend to retain that relative
-scale in this Iris embedding. This conclusion concerns scale, not which
-observations are neighbors.</p>
-<p>By default, the metric uses Spearman correlation between the distance
-to the <code>k</code>th nearest non-self neighbor in the input data and
-output embedding. Set <code>statistic = "mean"</code> to use the mean
-distance to the first <code>k</code> neighbors, or
-<code>log = TRUE</code> to compare log radii when all selected radii are
-positive.</p>
-<p>With the same neighbors, squaring the <code>k</code>th-neighbor radii
-preserves their Spearman correlation unless rounding changes ties. It
-can change Pearson correlations and mean-neighbor summaries.</p>
-<p>If you already have nearest-neighbor graphs with distance matrices,
-you can reuse them:</p>
+<p>The flowers with small radii in the original data tend to have small
+radii in the PCA plot too. They may have different neighbors.</p>
+<p>Set <code>statistic = "mean"</code> to average the distances to the
+first <code>k</code> neighbors. Use <code>log = TRUE</code> to compare
+log radii or log means when all values are positive.</p>
+<div class="section level3">
+<h3 id="reusing-neighbor-graphs">Reusing neighbor graphs<a class="anchor" aria-label="anchor" href="#reusing-neighbor-graphs"></a>
+</h3>
+<p>If you supply a graph, <code><a href="../reference/local_radius_correlation.html">local_radius_correlation()</a></code> uses
+its <code>dist</code> matrix as is. It ignores <code>metric_in</code>
+for an input graph and <code>metric_out</code> for an output graph.</p>
+<p><code><a href="../reference/nn_preservation.html">nn_preservation()</a></code> and
+<code><a href="../reference/mutual_neighbor_correlation.html">mutual_neighbor_correlation()</a></code> still default to squared
+Euclidean distances. For ordinary Euclidean radii, request Euclidean
+distances <strong>when you build the graphs</strong>.</p>
 <div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">cached</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/local_radius_correlation.html">local_radius_correlation</a></span><span class="op">(</span></span>
+<code class="sourceCode R"><span><span class="va">cached</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nn_preservation.html">nn_preservation</a></span><span class="op">(</span></span>
 <span>  <span class="va">iris_x</span>,</span>
 <span>  <span class="va">pca_iris</span>,</span>
 <span>  k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">15</span>, <span class="fl">30</span><span class="op">)</span>,</span>
 <span>  nn_method_in <span class="op">=</span> <span class="st">"brute"</span>,</span>
 <span>  nn_method_out <span class="op">=</span> <span class="st">"brute"</span>,</span>
+<span>  metric_in <span class="op">=</span> <span class="st">"euclidean"</span>,</span>
+<span>  metric_out <span class="op">=</span> <span class="st">"euclidean"</span>,</span>
 <span>  n_threads <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
@@ -398,11 +398,14 @@ you can reuse them:</p>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="va">cached_scores</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## lrc15 lrc30 </span></span>
 <span><span class="co">## 0.893 0.940</span></span></code></pre>
-<p>The reused graphs give the same result because they retain both the
-indices and distances required by the radius calculation.</p>
-<p>This metric is a radius or scale diagnostic. It does not estimate
-local density directly and should be interpreted alongside
-neighbor-identity metrics such as <code><a href="../reference/nn_preservation.html">nn_preservation()</a></code>.</p>
+<p>Squaring the radii leaves Spearman’s correlation unchanged if the
+neighbors and ties stay the same. It can change Pearson’s correlation.
+With <code>statistic = "mean"</code>, averaging squared distances can
+even change the ranking of the flowers.</p>
+<p><a href="regional-spacing.html">Comparing maps with local radius
+correlation</a> shows how scaling the four iris measurements before PCA
+changes the apparent density of the three species.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="mutual-neighbor-correlation">Mutual Neighbor Correlation<a class="anchor" aria-label="anchor" href="#mutual-neighbor-correlation"></a>

@@ -1,132 +1,234 @@
 # Global preservation
 
-Use this guide to choose a sampled global-distance metric and compare
-embeddings on the same sampled relationships. For every metric here,
-`Xin` and `metric_in` define the reference geometry.
+Suppose you have a t-SNE and a UMAP of the same data. Which one does a
+better job of preserving the global structure?
 
-| Question | Metric | Better direction | What is compared? |
-|----|----|----|----|
-| Are anchored distance orderings retained? | [`random_triplet_accuracy()`](https://jlmelville.github.io/quadra/reference/random_triplet_accuracy.md) | Higher; 1 is perfect | Which of two endpoints is closer to the same anchor |
-| Are sampled distances associated? | [`random_pair_distance_correlation()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_correlation.md) | Higher; 1 is perfect positive association | Matched input/output pairs, linearly (Pearson) or by rank (Spearman) |
-| Do sampled distance distributions have similar shapes? | [`random_pair_distance_emd()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_emd.md) | Lower; 0 is perfect | Marginal distributions, without preserving pair correspondence |
-| Are matched sampled distance magnitudes close? | [`random_pair_distance_stress()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_stress.md) | Lower; 0 is perfect | The same input/output pairs after optional range scaling |
+For the **ordering of distances across the whole map**, I’d use
+**Spearman’s rank correlation**. Take a sample of pairs of observations.
+Rank the pairs by distance in the input data and again on each map.
+Spearman’s correlation measures how well the two rankings agree.
 
-Create reusable samples with
-[`sample_pairs()`](https://jlmelville.github.io/quadra/reference/sample_pairs.md)
-or
-[`sample_triplets()`](https://jlmelville.github.io/quadra/reference/sample_triplets.md)
-and supply them with `pairs` or `triplets`. Set `ret_extra = TRUE` to
-inspect the sampled comparisons behind a score.
+Use **Pearson correlation** if equal increases in input distance should
+give equal increases on the map. To check whether the distances
+themselves agree after a change of units, use [fitted-scale
+stress](#stress-after-fitting-one-scale).
 
-For example, reuse one pair sample to compare two embeddings on exactly
-the same input-space relationships:
+I’d use **random triplet accuracy** for a different question. Pick an
+observation and two others at random. How often does the closer of the
+two stay closer? Both distances start at the same point.
+
+## When the scores disagree
+
+Here are 80 points in four groups of 20. Map 1 moves B and C one unit to
+the right. Map 2 moves just C one unit to the left. The numbers are the
+distances between the group centers.
+
+![Three rows of tick marks. From left to right the gaps between group
+centers are 2, 4 and 3 in the input, 3, 4 and 2 on map 1, and 2, 3 and 4
+on map 2.](global-preservation_files/figure-html/gaps-1.png)
+
+In the input, the gap between A and B is smaller than the gap between C
+and D. Map 1 reverses that order. But start from **any** point on map 1
+and list the other 79 in order of increasing distance. The entire list
+is unchanged.
+
+Map 2 keeps the smaller gap on the left. Now B is closer to C than D is.
+A triplet starting in C can detect that change.
+
+Each map gets the same 100 random triplets per point. For Spearman’s
+correlation we can use all 3,160 pairs of points.
+
+|                  | Map 1 | Map 2 |
+|:-----------------|------:|------:|
+| Triplet accuracy | 1.000 | 0.967 |
+| Spearman         | 0.951 | 0.976 |
+
+**Triplets favor map 1. Spearman favors map 2.** Map 1 reverses the
+order of AB and CD and also of AC and BD. Both reversals move distances
+up and down the ranked list, but neither can show up in a triplet. Map 2
+only swaps BC and CD, which have C in common.
+
+How often does map 1 get the order right if we compare *any* two
+distances? Kendall’s tau compares each distance with every other
+distance, including AB with CD. On map 1, tau is 0.872. There are no
+ties here, so `(1 + tau) / 2` gives the fraction of comparisons that
+agree. That’s about 94%, even though map 1 gets every triplet right.
+
+In a rerun of the [drnb comparison of UMATO and
+t-SNE](https://jlmelville.github.io/drnb/articles/umato-eval.html) on
+the 400 Olivetti face images, UMATO got 74% of all triplets right and
+t-SNE got 73%. Spearman’s correlation slightly favored t-SNE. I wouldn’t
+choose between those maps on the strength of a one-point lead that
+depends on which question I ask.
+
+If the relative sizes of two particular gaps matter, compare them
+directly in the input and on each map.
+
+## Comparing two maps
+
+Let `x` be the original data and `tsne` and `umap` the two embeddings.
+Draw the pairs once so both maps get the same comparisons.
 
 ``` r
 
 library(quadra)
 
-iris_x <- as.matrix(iris[, -5])
-pca_unscaled <- stats::prcomp(iris_x, rank. = 2, scale. = FALSE)$x
-pca_scaled <- stats::prcomp(iris_x, rank. = 2, scale. = TRUE)$x
+pair_score <- function(x, y, pairs) {
+  random_pair_distance_correlation(
+    x,
+    y,
+    pairs = pairs,
+    method = "spearman"
+  )
+}
 ```
 
 ``` r
 
 set.seed(42)
-pair_plan <- sample_pairs(nrow(iris_x), n_pairs = 1000)
-distance_correlation <- c(
-  pca_unscaled = random_pair_distance_correlation(
-    iris_x,
-    pca_unscaled,
-    pairs = pair_plan,
-    n_threads = 1
-  ),
-  pca_scaled = random_pair_distance_correlation(
-    iris_x,
-    pca_scaled,
-    pairs = pair_plan,
-    n_threads = 1
-  )
+pairs <- sample_pairs(nrow(x), 2000)
+c(
+  tSNE = pair_score(x, tsne, pairs),
+  UMAP = pair_score(x, umap, pairs)
 )
-signif(distance_correlation, 5)
 ```
 
-    ## pca_unscaled   pca_scaled 
-    ##      0.99967      0.94536
+The map with the higher correlation better preserves the distance
+ranking. If the lead is small, try a fresh sample of pairs. If you’re
+choosing between methods, check that the lead holds up over several runs
+of t-SNE and UMAP too.
 
-On this fixed Iris pair sample, the unscaled PCA has the higher Pearson
-correlation, so its sampled output distances are more linearly
-associated with the corresponding input distances. This is evidence
-about these embeddings and this sample, not a universal ranking of
-scaled and unscaled PCA.
+Reproduce the four-group example with the function above
+
+``` r
+
+set.seed(42)
+group <- rep(1:4, each = 20)
+centers <- c(0, 2, 6, 9)
+noise <- runif(80, -0.2, 0.2)
+toy_x <- cbind(centers[group] + noise)
+
+map1 <- toy_x + c(0, 1, 1, 0)[group]
+map2 <- toy_x + c(0, 0, -1, 0)[group]
+all_pairs <- t(combn(nrow(toy_x), 2))
+toy_triplets <- sample_triplets(
+  nrow(toy_x),
+  n_triplets = 100
+)
+score <- function(y) {
+  acc <- random_triplet_accuracy(
+    toy_x,
+    y,
+    triplets = toy_triplets
+  )
+  rho <- pair_score(
+    toy_x,
+    y,
+    all_pairs
+  )
+  c(
+    "Triplet accuracy" = acc,
+    Spearman = rho
+  )
+}
+scores <- cbind(
+  "Map 1" = score(map1),
+  "Map 2" = score(map2)
+)
+scores
+```
 
 ## Random Triplet Accuracy
 
-Random triplet accuracy is the proportion of sampled anchored triplets
-whose input-space distance ordering is retained in the embedding. [Wang
-and colleagues](https://jmlr.org/papers/v22/20-1061.html) use it to
-compare embeddings.
-
-Triplets with tied input-space distances are excluded from the
-denominator because they do not define a relative ordering. If no
-sampled input triplets define an ordering, the result is `NA_real_`.
-
-Detailed results contain the evaluated triplets and a row-aligned
-agreement vector; input-distance ties are `NA`. Reset the R seed and
-keep `n_threads` fixed to repeat implicit sampling.
-
-Use `by_anchor = TRUE` to see which observations retain their distance
-ordering. The summary includes sampled, defined, and agreeing comparison
-counts for every input row. Recover the overall accuracy by dividing
-total agreements by total defined comparisons.
+[Wang and colleagues](https://jmlr.org/papers/v22/20-1061.html) use
+random triplet accuracy to compare embeddings. As with pairs, give the
+maps the same sample. Here the sample size is per observation.
 
 ``` r
 
+set.seed(42)
+triplets <- sample_triplets(
+  nrow(x),
+  n_triplets = 5
+)
+accuracy <- function(y) {
+  random_triplet_accuracy(
+    x,
+    y,
+    triplets = triplets
+  )
+}
+c(
+  tSNE = accuracy(tsne),
+  UMAP = accuracy(umap)
+)
+```
+
+[`random_triplet_accuracy()`](https://jlmelville.github.io/quadra/reference/random_triplet_accuracy.md)
+excludes ties in the input distances. If every input comparison is tied
+the result is `NA_real_`. With `ret_extra = TRUE`, `agreement` gives the
+result for each triplet, with `NA` for input ties. To repeat implicit
+sampling, reset the R seed and keep `n_threads` fixed.
+
+Check the scores for individual starting points
+
+With `by_anchor = TRUE` you get the counts of sampled, defined and
+correct comparisons for each starting point. Here’s an example with a
+two-dimensional PCA of the iris data.
+
+``` r
+
+iris_x <- as.matrix(iris[, -5])
+pca <- prcomp(iris_x, rank. = 2)$x
 set.seed(43)
-triplet_summary <- random_triplet_accuracy(
+result <- random_triplet_accuracy(
   iris_x,
-  pca_unscaled,
+  pca,
   n_triplets = 64,
   by_anchor = TRUE
 )
-head(triplet_summary$by_anchor)
+anchors <- result$by_anchor
+knitr::kable(head(anchors))
 ```
 
-    ##   anchor n_sampled n_defined n_agree accuracy
-    ## 1      1        64        64      63 0.984375
-    ## 2      2        64        64      63 0.984375
-    ## 3      3        64        64      64 1.000000
-    ## 4      4        64        64      64 1.000000
-    ## 5      5        64        64      64 1.000000
-    ## 6      6        64        64      63 0.984375
+| anchor | n_sampled | n_defined | n_agree | accuracy |
+|-------:|----------:|----------:|--------:|---------:|
+|      1 |        64 |        64 |      63 | 0.984375 |
+|      2 |        64 |        64 |      63 | 0.984375 |
+|      3 |        64 |        64 |      64 | 1.000000 |
+|      4 |        64 |        64 |      64 | 1.000000 |
+|      5 |        64 |        64 |      64 | 1.000000 |
+|      6 |        64 |        64 |      63 | 0.984375 |
 
 ``` r
 
-with(triplet_summary$by_anchor, sum(n_agree) / sum(n_defined))
+sum(anchors$n_agree) /
+  sum(anchors$n_defined)
 ```
 
     ## [1] 0.9791515
 
-For an anchor map, increase the number of comparisons and check whether
-the pattern holds with another sample. Reuse the same triplets across
-embeddings so each comparison uses the same endpoints. [MNIST
+For a map of these scores, sample more triplets per observation and
+check whether the pattern holds with another sample. [MNIST
 example](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#check-distance-ordering-from-each-anchor)
 
 ## Random Pair Distance Correlation
 
+The default for
 [`random_pair_distance_correlation()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_correlation.md)
-measures Pearson correlation between matched input and output distances
-by default. Set `method = "spearman"` to compare their ranks. [Becht and
-colleagues](https://doi.org/10.1038/nbt.4314) compared distances when
-evaluating UMAP. The sampled Spearman comparison draws on
+is Pearson correlation. Stretching just the longest distances can lower
+Pearson’s correlation while leaving Spearman’s at 1.
+
+[Becht and colleagues](https://doi.org/10.1038/nbt.4314) compared
+distances when evaluating UMAP. The sampled Spearman comparison draws on
 [drnb](https://github.com/jlmelville/drnb).
 
-Correlation, EMD and stress all use squared Euclidean distances in both
-spaces by default. For ordinary Euclidean distances, set
-`metric_in = "euclidean"` and `metric_out = "euclidean"`. Keep the same
-`pairs` when you compare the two choices. Squaring distances can change
-Pearson correlation. Spearman correlation stays the same if the ranks
-and ties stay the same.
+`Xin` and `metric_in` define the reference geometry. Pair correlation,
+EMD and stress use Euclidean distances in both spaces by default. To
+reproduce the defaults in quadra 0.5.0 and earlier, set
+`metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`. Squaring
+distances can change Pearson’s correlation. Spearman’s stays the same if
+the ranks and ties are unchanged.
 
 ## Earth-Mover’s Distance
 
@@ -141,8 +243,8 @@ is available.
 
 EMD compares the sorted distances, so changing which pair has which
 distance leaves EMD unchanged. By default, EMD and stress scale each
-distance vector to `[0, 1]` using its own minimum and maximum. Squaring
-the distances can still change both scores.
+distance vector to `[0, 1]` using its own minimum and maximum. For both,
+lower is better. Squaring the distances can still change both scores.
 
 ## Random Pair Distance Stress
 
@@ -169,21 +271,17 @@ all six unordered distances stays identical.
 x <- cbind(c(0, 1, 4, 10))
 y <- x[c(1, 4, 3, 2), , drop = FALSE]
 pairs <- t(combn(nrow(x), 2))
-c(
+metrics <- c(
   emd = random_pair_distance_emd(
     x,
     y,
     pairs = pairs,
-    metric_in = "euclidean",
-    metric_out = "euclidean",
     range_scale = FALSE
   ),
   stress = random_pair_distance_stress(
     x,
     y,
     pairs = pairs,
-    metric_in = "euclidean",
-    metric_out = "euclidean",
     range_scale = FALSE
   ),
   neighbor_overlap = mean(nbr_pres(
@@ -192,10 +290,13 @@ c(
     k = 1
   ))
 )
+round(as.matrix(metrics), 3)
 ```
 
-    ##              emd           stress neighbor_overlap 
-    ##         0.000000         5.477226         0.000000
+    ##                   [,1]
+    ## emd              0.000
+    ## stress           5.477
+    ## neighbor_overlap 0.000
 
 EMD is zero. Matched distances change, giving an RMSE of about 5.48, and
 every observation loses its original nearest neighbor. With a random
@@ -204,43 +305,47 @@ complete distributions agree.
 
 ## Stress After Fitting One Scale
 
-What happens if you let the embedding choose its units? [Smelser, Miller
-and Kobourov](https://arxiv.org/abs/2408.07724) fit one multiplier to
-the output distances. [Takaeda’s
+Suppose the Euclidean distances from one point to three others change
+from `1, 2, 3` to `2, 3, 4`. Spearman’s correlation is 1 because the
+order is unchanged. Pearson’s is also 1 because the distances still
+increase in equal steps. But can we recover the original distances by
+multiplying the map distances by a single number?
+
+[Smelser, Miller and Kobourov](https://arxiv.org/abs/2408.07724) fit one
+multiplier to the output distances. [Takaeda’s
 benchmark](https://github.com/toorpia/dr-fidelity-benchmark) fits it
-separately for each input-distance band. Try the full band on a small
-example. The three distances from the first point change from `1, 2, 3`
-to `2, 3, 4`.
+separately for each input-distance band. Here `bands = 1` uses all three
+pairs.
 
 ``` r
 
 x <- cbind(0:3)
 y <- cbind(c(0, 2, 3, 4))
 pairs <- cbind(1L, 2:4)
-c(
-  range_scaled_rmse = random_pair_distance_stress(
-    x,
-    y,
-    pairs = pairs,
-    metric_in = "euclidean",
-    metric_out = "euclidean"
-  ),
-  fitted_scale_stress = random_pair_distance_band_profile(
+rmse <- random_pair_distance_stress(
+  x,
+  y,
+  pairs = pairs
+)
+profile <-
+  random_pair_distance_band_profile(
     x,
     y,
     pairs = pairs,
     bands = 1
-  )$normalized_stress
+  )
+c(
+  range_scaled = rmse,
+  fitted = profile$normalized_stress
 )
 ```
 
-    ##   range_scaled_rmse fitted_scale_stress 
-    ##           0.0000000           0.1215661
+    ## range_scaled       fitted 
+    ##    0.0000000    0.1215661
 
 Range scaling takes both sets of distances to `0, 0.5, 1`, giving zero
-error. Now try to do the same with a single multiplier. Halving the
-output distances fixes the first pair, but it sends the third distance
-to 2 when the target was 3. Even the best multiplier leaves a
+error. Halving the map distances fixes the first pair but sends the
+third distance to 2 instead of 3. Even the best multiplier leaves a
 fitted-scale stress of about 0.122. [Try the same comparison on short
 distances](https://jlmelville.github.io/quadra/articles/distance-band-fidelity.md).
 
@@ -259,17 +364,17 @@ collapsed embedding:
 ``` r
 
 equidistant <- diag(3)
-collapsed <- matrix(0, nrow = 3, ncol = 2)
-collapse_pairs <- rbind(c(1L, 2L), c(1L, 3L), c(2L, 3L))
-collapse_stress <- random_pair_distance_stress(
+collapsed <- matrix(0, 3, 2)
+collapse_pairs <- t(combn(3, 2))
+s <- random_pair_distance_stress(
   equidistant,
   collapsed,
   pairs = collapse_pairs,
   ret_extra = TRUE
 )
 c(
-  scaled_stress = collapse_stress$stress,
-  scaled_emd = random_pair_distance_emd(
+  scaled_stress = s$stress,
+  emd = random_pair_distance_emd(
     equidistant,
     collapsed,
     pairs = collapse_pairs
@@ -277,21 +382,21 @@ c(
 )
 ```
 
-    ## scaled_stress    scaled_emd 
+    ## scaled_stress           emd 
     ##             0             0
 
 ``` r
 
 data.frame(
-  input_distance = collapse_stress$distance_in,
-  output_distance = collapse_stress$distance_out
+  input_distance = s$distance_in,
+  output_distance = s$distance_out
 )
 ```
 
     ##   input_distance output_distance
-    ## 1              2               0
-    ## 2              2               0
-    ## 3              2               0
+    ## 1       1.414214               0
+    ## 2       1.414214               0
+    ## 3       1.414214               0
 
 The raw distances in the detailed result expose the collapse: every
 output distance is zero while the input distances are positive. Inspect

@@ -10,7 +10,8 @@ you intend to use the map?
 |----|----|
 | Who stayed nearby? | [`nn_preservation()`](https://jlmelville.github.io/quadra/reference/nn_preservation.md) counts how many of the original neighbors each point keeps. |
 | Do dense regions stay dense? | [`local_radius_correlation()`](https://jlmelville.github.io/quadra/reference/local_radius_correlation.md) checks whether points with small neighborhood radii in the input still have small radii on the map. |
-| Do distances keep their order? | [`random_triplet_accuracy()`](https://jlmelville.github.io/quadra/reference/random_triplet_accuracy.md) takes a point and two others. How often does the closer one stay closer? |
+| Which of two points is closer to a third? | [`random_triplet_accuracy()`](https://jlmelville.github.io/quadra/reference/random_triplet_accuracy.md) checks how often the closer one stays closer. |
+| Do distances across the map keep their order? | Use [Spearman’s rank correlation](https://jlmelville.github.io/quadra/articles/global-preservation.md) on a sample of pairs. |
 | Can I retrieve a label? | [`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md) counts matches among the first few neighbors. [`roc_auc()`](https://jlmelville.github.io/quadra/reference/roc_auc.md) and [`pr_auc()`](https://jlmelville.github.io/quadra/reference/pr_auc.md) assess the full ranking. |
 | Did a patch change shape? | [`local_procrustes()`](https://jlmelville.github.io/quadra/reference/local_procrustes.md) aligns the same points in both spaces. See what happened to [one patch of the Swiss roll](https://jlmelville.github.io/quadra/articles/reference-geometry.html#compare-local-shape-after-alignment). |
 | Can a few points dominate the map? | Compare coordinate spread with fitted-scale stress. See [the two digits that set the scale of an LTSA map](https://jlmelville.github.io/quadra/articles/ltsa-map-spread.md). |
@@ -112,8 +113,11 @@ audit](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#check-gr
 
 ### Which scores would I use to compare UMAP or t-SNE fits?
 
-For a sweep over initializations or parameter settings, I’d start with
-two scores on every fit.
+For a sweep over initializations or parameter settings, I usually want
+to know who stays nearby and which of two other points is closer to each
+observation. For the ordering of distances across the whole map, see
+[Global
+preservation](https://jlmelville.github.io/quadra/articles/global-preservation.md).
 
 1.  **Neighbor overlap.** I use
     [`nn_preservation()`](https://jlmelville.github.io/quadra/reference/nn_preservation.md)
@@ -124,10 +128,7 @@ two scores on every fit.
     graph for each map. At full MNIST size I’d supply an exact 2D graph
     from a k-d tree or use `nn_method_out = "nnd"` and spot-check the
     approximate search. The default output search is brute force.
-2.  **Random triplet accuracy.** Two maps can keep the same neighbors
-    and put whole groups in different places. Given an anchor and two
-    other images, which image was closer to the anchor in the input, and
-    is it still closer on the map? I’d start with five triplets per
+2.  **Random triplet accuracy.** I’d start with five triplets per
     observation. For 60,000 rows that’s 300,000 comparisons. Draw them
     once with
     [`sample_triplets()`](https://jlmelville.github.io/quadra/reference/sample_triplets.md)
@@ -157,15 +158,24 @@ triplets <- sample_triplets(nrow(x), 5)
 score_fit <- function(size, seed) {
   y <- fit_umap(size, seed)
   c(
-    nn_preservation(pca_nn$nn_in, y, k = c(15, 50)),
-    triplet = random_triplet_accuracy(x, y, triplets = triplets)
+    nn_preservation(
+      pca_nn$nn_in,
+      y,
+      k = c(15, 50)
+    ),
+    triplet = random_triplet_accuracy(
+      x,
+      y,
+      triplets = triplets
+    )
   )
 }
 seeds <- c(414, 437, 458)
 changes <- t(vapply(
   seeds,
   function(seed) {
-    score_fit(30, seed) - score_fit(15, seed)
+    score_fit(30, seed) -
+      score_fit(15, seed)
   },
   numeric(3)
 ))
@@ -216,8 +226,19 @@ other 4,999 images. The mean gives each sampled query equal weight.
 
 set.seed(42)
 queries <- sample.int(nrow(x), 500)
-profiles <- exact_rank_profiles(x, maps, k = 15, query_rows = queries)
-vapply(profiles, function(p) mean(p$trustworthiness[, 1]), numeric(1))
+profiles <- exact_rank_profiles(
+  x,
+  maps,
+  k = 15,
+  query_rows = queries
+)
+vapply(
+  profiles,
+  function(p) {
+    mean(p$trustworthiness[, 1])
+  },
+  numeric(1)
+)
 head(data.frame(
   row = queries,
   PCA = profiles$PCA$retained[, 1],
@@ -279,12 +300,12 @@ article for examples and related local diagnostics.
 
 ## Local Scale Preservation
 
-Neighbor identity does not say whether dense and sparse regions keep
-their relative scale.
+By default,
 [`local_radius_correlation()`](https://jlmelville.github.io/quadra/reference/local_radius_correlation.md)
-compares the local radius around each observation in the input data and
-output embedding, using either the distance to the `k`th neighbor or the
-mean distance to the first `k` neighbors. [Narayan, Berger and
+compares the ranks of the Euclidean distances to each point’s `k`th
+neighbor in the input data and on the map. With [cached
+graphs](https://jlmelville.github.io/quadra/articles/local-preservation.html#reusing-neighbor-graphs),
+it uses the distances stored in each graph. [Narayan, Berger and
 Cho](https://doi.org/10.1038/s41587-020-00801-7) use local radii to
 assess density preservation in den-SNE and densMAP.
 
@@ -325,28 +346,11 @@ comparison](https://jlmelville.github.io/quadra/articles/local-preservation.html
 
 ## Global Distance Preservation
 
-`quadra` also contains random triplet and random pair distance methods
-for global structure preservation:
-
-- [`random_triplet_accuracy()`](https://jlmelville.github.io/quadra/reference/random_triplet_accuracy.md)
-  checks whether sampled distance orderings are preserved, as in [Wang
-  and colleagues](https://jmlr.org/papers/v22/20-1061.html).
-- [`random_pair_distance_correlation()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_correlation.md)
-  measures Pearson or Spearman correlation between sampled input and
-  output distances. See [Becht and
-  colleagues](https://doi.org/10.1038/nbt.4314) and
-  [drnb](https://github.com/jlmelville/drnb).
-- [`random_pair_distance_emd()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_emd.md)
-  compares sampled distance distributions using Earth Mover’s Distance,
-  following [Heiser and
-  Lau](https://doi.org/10.1016/j.celrep.2020.107576) and their
-  [code](https://github.com/KenLauLab/DR-structure-preservation).
-- [`random_pair_distance_stress()`](https://jlmelville.github.io/quadra/reference/random_pair_distance_stress.md)
-  compares matched sampled distances with a root mean squared
-  difference. This comparison draws on
-  [drnb](https://github.com/jlmelville/drnb).
-
-For these metrics, `Xin` and `metric_in` define the reference geometry.
+[Global
+preservation](https://jlmelville.github.io/quadra/articles/global-preservation.md)
+shows when triplet accuracy and Spearman’s rank correlation favor
+different maps. It also covers Pearson correlation, Earth Mover’s
+Distance (EMD) and stress.
 
 The [identity-permutation
 example](https://jlmelville.github.io/quadra/articles/global-preservation.html#identical-scatterplots-different-point-identities)
@@ -368,12 +372,11 @@ metrics accept the sparse inputs supported by `rnndescent`.
 includes boundary ties, exact-rank metrics break ties by column order,
 and supplied-graph metrics use their stored order.
 
-Pair correlation, EMD and stress default to squared Euclidean distances
-in both spaces. The distance-band profile defaults to ordinary Euclidean
-distances. Squaring changes magnitudes, which can change Pearson
-correlation, EMD, stress and local-scale summaries. It preserves
-distance order in exact arithmetic. Rounding can change ties and affect
-neighbor selection, triplet accuracy or Spearman correlation.
+Pair correlation, EMD, stress and the distance-band profile all default
+to Euclidean distances in both spaces. Squaring distances can change
+Pearson correlation, EMD and stress. It preserves distance order in
+exact arithmetic. Rounding can change ties and affect neighbor
+selection, triplet accuracy or Spearman correlation.
 
 ## Label Retrieval
 
