@@ -12,9 +12,9 @@ local_radius_correlation(
   method = c("spearman", "pearson"),
   log = FALSE,
   nn_method_in = "nnd",
-  metric_in = "sqeuclidean",
+  metric_in = "euclidean",
   nn_method_out = "brute",
-  metric_out = "sqeuclidean",
+  metric_out = "euclidean",
   is_transposed = FALSE,
   n_threads = 0,
   verbose = FALSE,
@@ -47,7 +47,8 @@ the \code{k}th nearest neighbor. \code{"mean"} uses the mean distance to the fir
 
 \item{method}{correlation method, either \code{"spearman"} or \code{"pearson"}.}
 
-\item{log}{if \code{TRUE}, calculate the correlation on log local radii.}
+\item{log}{if \code{TRUE}, log the radii or mean distances before calculating
+the correlation.}
 
 \item{nn_method_in}{the nearest neighbor method to calculate the neighbors of
 \code{Xin}. Can be one of \code{"brute"} (brute force calculation) or \code{"nnd"}, the
@@ -103,15 +104,14 @@ returned containing:
 \item \code{nn_in}: the nearest neighbor graph for \code{Xin}.
 \item \code{nn_out}: the nearest neighbor graph for \code{Xout}.
 \item \code{lrc}: the vector of local radius correlations.
-\item \code{scale_in}: a matrix of input local scale values, one column per \code{k}.
-\item \code{scale_out}: a matrix of output local scale values, one column per \code{k}.
+\item \code{scale_in} and \code{scale_out}: matrices of the radii or mean distances
+used in the correlation, one column per \code{k}, logged if \code{log = TRUE}.
 }
 }
 \description{
-Compares the local scale around each observation in the input data and output
-embedding. The local scale is summarized from nearest-neighbor distances,
-either as the distance to the \code{k}th nearest non-self neighbor or as the mean
-distance to the first \code{k} nearest non-self neighbors.
+Compares the local scale around each observation in the input data and
+embedding. For coordinates, the default is Spearman's correlation between
+Euclidean distances to the \code{k}th nearest non-self neighbor in each space.
 }
 \details{
 This is a local scale diagnostic, not a density estimator. A high value means
@@ -120,18 +120,10 @@ small or large local radii in the output embedding. It complements
 \code{\link[=nn_preservation]{nn_preservation()}}, which measures whether neighbor identities are
 preserved.
 
-\code{Xin} and \code{Xout} can be raw observation matrices or pre-computed nearest
-neighbor graphs. Unlike \code{\link[=nn_preservation]{nn_preservation()}}, supplied nearest-neighbor graphs
-must contain a \code{dist} matrix as well as an \code{idx} matrix because this metric
-uses neighbor distances. Graphs calculated by this function are
-self-excluded. Older cached self-inclusive graphs are detected and stripped
-with a warning.
-
-Supplied graph distances must align with their indices and be ordered
-nearest-first. Supported sparse inputs pass through to \code{rnndescent}.
-
-Squared Euclidean preserves neighbor order but changes the distance
-magnitudes used by this metric, so its result can differ from Euclidean.
+To use the defaults from quadra 0.5.0 and earlier with coordinates, set
+\code{metric_in = "sqeuclidean"} and \code{metric_out = "sqeuclidean"}. Squaring can
+change Pearson correlation and the ranking of mean distances. It preserves
+the ranks of individual radii when neighbors and ties stay the same.
 
 If either local-radius vector is constant, the correlation is undefined and
 the corresponding result is \code{NA_real_}. If \code{log = TRUE}, all selected local
@@ -142,6 +134,30 @@ With cosine or correlation distance, rounding can make some zero radii
 positive and produce a correlation even when all radii should be zero.
 Use \code{ret_extra = TRUE} to inspect \code{scale_in} and \code{scale_out}.
 }
+\section{Reusing neighbor graphs}{
+
+A supplied graph must contain matching \code{idx} and \code{dist} matrices in
+nearest-first order. Quadra uses the stored distances as supplied.
+It ignores \code{metric_in} for a graph supplied as \code{Xin} and \code{metric_out} for
+a graph supplied as \code{Xout}. Either argument can still be coordinates.
+
+\code{\link[=nn_preservation]{nn_preservation()}} and \code{\link[=mutual_neighbor_correlation]{mutual_neighbor_correlation()}} store squared
+Euclidean distances by default. To reuse their graphs with ordinary
+distances, request \code{metric_in = "euclidean"} and \code{metric_out = "euclidean"}
+when building the graphs. With \code{statistic = "mean"}, quadra averages the
+stored distances, so a graph of squared distances gives a mean of squares.
+
+Generated graphs exclude self-neighbors. Quadra removes self-neighbors
+from supplied graphs with a warning.
+}
+
+\section{Raw Input Handling}{
+
+
+Nonnumeric data-frame columns are ignored. Supported sparse matrices are
+passed to \code{rnndescent} without densification.
+}
+
 \section{Scaling}{
 
 Brute force compares all pairs. Approximate search works with a graph

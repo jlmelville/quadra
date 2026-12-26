@@ -2,11 +2,15 @@
 
 ## Breaking change
 
-* `random_pair_distance_correlation()`, `random_pair_distance_emd()` and
-  `random_pair_distance_stress()` now use Euclidean distances by default in
-  both spaces. This can change Pearson correlation, EMD and stress even for
-  the same pairs. To reproduce the previous defaults, set
+* `random_pair_distance_correlation()`, `random_pair_distance_emd()`,
+  `random_pair_distance_stress()` and `local_radius_correlation()` now use
+  Euclidean distances by default for coordinates in both spaces. This can
+  change Pearson correlation, EMD, stress and the ranking of mean neighbor
+  distances. To reproduce the previous defaults, set
   `metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`.
+
+  `local_radius_correlation()` still uses the distances stored in a supplied
+  graph. Changing the metric argument for that graph has no effect.
 
 ## New features
 

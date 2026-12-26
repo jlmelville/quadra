@@ -276,8 +276,48 @@ test_that("local radius correlation is one for preserved local scales", {
     local_radius_correlation(cached$nn_in, cached$nn_out, k = 2),
     cached$lrc
   )
-  expect_equal(ncol(cached$scale_in), 1)
-  expect_equal(ncol(cached$scale_out), 1)
+  radii <- c(4, 3, 4, 9, 16)
+  expect_equal(cached$scale_in, cbind(lrc2 = radii))
+  expect_equal(cached$scale_out, cbind(lrc2 = 2 * radii))
+})
+
+test_that("local radius means use Euclidean distances unless a graph supplies them", {
+  x <- cbind(c(0, 1, 4, 10, 20))
+  y <- cbind(c(0, 2, 8, 11, 18))
+  means <- function(input, output, ...) {
+    local_radius_correlation(
+      input,
+      output,
+      k = 2,
+      statistic = "mean",
+      nn_method_in = "brute",
+      ret_extra = TRUE,
+      ...
+    )
+  }
+
+  raw <- means(x, y)
+  din <- c(2.5, 2, 3.5, 7.5, 13)
+  dout <- c(5, 4, 4.5, 5, 8.5)
+  expect_equal(raw$scale_in, cbind(lrc2 = din))
+  expect_equal(raw$scale_out, cbind(lrc2 = dout))
+  expect_equal(raw$lrc, c(lrc2 = stats::cor(din, dout, method = "spearman")))
+
+  squared <- means(x, y, metric_in = "sqeuclidean", metric_out = "sqeuclidean")
+  expect_equal(squared$nn_in$dist, raw$nn_in$dist^2)
+  expect_equal(squared$nn_out$dist, raw$nn_out$dist^2)
+  expect_equal(squared$lrc, c(lrc2 = 0.7))
+
+  cached <- means(
+    squared$nn_in,
+    squared$nn_out,
+    metric_in = "euclidean",
+    metric_out = "euclidean"
+  )
+  expect_identical(cached, squared)
+  mixed <- means(squared$nn_in, y)
+  expect_identical(mixed$scale_in, squared$scale_in)
+  expect_identical(mixed$scale_out, raw$scale_out)
 })
 
 test_that("local radius correlation supports graph distances and statistics", {
