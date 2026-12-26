@@ -31,7 +31,7 @@ sample_pairs <- function(n_obs, n_pairs = 1000) {
 #' Random Pair Distance Correlation
 #'
 #' Correlates distances for sampled pairs of observations in `Xin` and `Xout`.
-#' Both spaces use squared Euclidean distances by default. Pearson correlation
+#' Both spaces use Euclidean distances by default. Pearson correlation
 #' measures their linear association. Use `method = "spearman"` to compare
 #' their ranks.
 #'
@@ -44,11 +44,11 @@ sample_pairs <- function(n_obs, n_pairs = 1000) {
 #' number of sampled pairs. Reuse `pairs` across embeddings. Supplying every
 #' unordered pair makes both the pair count and distance work quadratic.
 #' @section Choosing distances:
-#' For ordinary Euclidean distances, set `metric_in = "euclidean"` and
-#' `metric_out = "euclidean"`. These are the defaults in
-#' [random_pair_distance_band_profile()]. Use the same `pairs` when comparing
-#' the two choices. Squaring changes the relative sizes of distances and
-#' preserves their order in exact arithmetic. Rounding can change ties.
+#' To reproduce the squared Euclidean distances used by default in quadra
+#' 0.5.0 and earlier, set `metric_in = "sqeuclidean"` and
+#' `metric_out = "sqeuclidean"`. Use the same `pairs` when comparing the two
+#' choices. Squaring distances can change Pearson correlation, EMD and stress.
+#' Spearman correlation stays the same if the ranks and ties are unchanged.
 #' @section Numerical failures:
 #' A nonfinite computed distance causes an error, even with finite coordinates.
 #' Finite distances alone do not guarantee accuracy at extreme coordinate scales.
@@ -92,8 +92,8 @@ random_pair_distance_correlation <- function(
   Xin,
   Xout,
   n_pairs = 1000,
-  metric_in = "sqeuclidean",
-  metric_out = "sqeuclidean",
+  metric_in = "euclidean",
+  metric_out = "euclidean",
   method = c("pearson", "spearman"),
   is_transposed = FALSE,
   n_threads = 0,
@@ -127,7 +127,7 @@ random_pair_distance_correlation <- function(
 #' Earth Mover's Distance Between Random-Pair Distances
 #'
 #' Compares the distributions of sampled input and output distances using
-#' Earth Mover's Distance. By default, both spaces use squared Euclidean
+#' Earth Mover's Distance. By default, both spaces use Euclidean
 #' distances and each distance vector is scaled separately to `[0, 1]`.
 #'
 #' EMD compares the two sorted distance vectors, so swapping distances between
@@ -180,8 +180,8 @@ random_pair_distance_emd <- function(
   Xin,
   Xout,
   n_pairs = 1000,
-  metric_in = "sqeuclidean",
-  metric_out = "sqeuclidean",
+  metric_in = "euclidean",
+  metric_out = "euclidean",
   range_scale = TRUE,
   is_transposed = FALSE,
   n_threads = 0,
@@ -226,7 +226,7 @@ emd <- function(x, y) {
 #' Random Pair Distance Stress
 #'
 #' Returns the root mean squared difference between matched sampled input and
-#' output distances. By default, both spaces use squared Euclidean distances
+#' output distances. By default, both spaces use Euclidean distances
 #' and each distance vector is scaled separately to `[0, 1]`.
 #'
 #' `Xin` and `metric_in` define the reference geometry. Supply `pairs` to reuse
@@ -257,15 +257,15 @@ emd <- function(x, y) {
 #' random_pair_distance_stress(iris_x, iris_pca2, pairs = pairs)
 #' random_pair_distance_stress(
 #'   iris_x, iris_pca2, pairs = pairs,
-#'   metric_in = "euclidean", metric_out = "euclidean"
+#'   metric_in = "sqeuclidean", metric_out = "sqeuclidean"
 #' )
 #' @export
 random_pair_distance_stress <- function(
   Xin,
   Xout,
   n_pairs = 1000,
-  metric_in = "sqeuclidean",
-  metric_out = "sqeuclidean",
+  metric_in = "euclidean",
+  metric_out = "euclidean",
   range_scale = TRUE,
   is_transposed = FALSE,
   n_threads = 0,
@@ -305,8 +305,8 @@ random_pair_distances <- function(
   Xin,
   Xout,
   n_pairs = 1000,
-  metric_in = "sqeuclidean",
-  metric_out = "sqeuclidean",
+  metric_in = "euclidean",
+  metric_out = "euclidean",
   is_transposed = FALSE,
   n_threads = 0,
   pairs = NULL,

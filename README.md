@@ -75,9 +75,10 @@ rbind(pca = score_map(iris_pca), scaled_pca = score_map(iris_scaled))
 
 Higher `nnp5` means more neighbors retained. Higher triplet accuracy means the map more often
 preserves which of two flowers is closer to a third. Lower stress means the matched distances
-agree more closely. Here stress uses squared Euclidean distances, scaled separately to the
-range 0 to 1 in each space. With this reference and these samples, unscaled PCA does better
-on all three measures.
+agree more closely. Stress uses Euclidean distances by default in the development version
+and squared Euclidean distances in quadra 0.5.0. Both versions scale distances separately
+to the range 0 to 1 in each space. With these samples, unscaled PCA does better on all
+three measures.
 
 ## Learn More
 

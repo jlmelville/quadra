@@ -53,13 +53,7 @@ test_that("fitted-scale stress uses a multiplier with no offset", {
   expect_equal(full$normalized_stress, sqrt(3 / 203))
   expect_equal(full$spearman, 1)
   expect_equal(
-    random_pair_distance_stress(
-      x,
-      y,
-      pairs = pairs,
-      metric_in = "euclidean",
-      metric_out = "euclidean"
-    ),
+    random_pair_distance_stress(x, y, pairs = pairs),
     0,
     tolerance = 1e-15
   )

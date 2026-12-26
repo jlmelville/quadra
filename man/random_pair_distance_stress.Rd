@@ -8,8 +8,8 @@ random_pair_distance_stress(
   Xin,
   Xout,
   n_pairs = 1000,
-  metric_in = "sqeuclidean",
-  metric_out = "sqeuclidean",
+  metric_in = "euclidean",
+  metric_out = "euclidean",
   range_scale = TRUE,
   is_transposed = FALSE,
   n_threads = 0,
@@ -53,7 +53,7 @@ The stress, or a list with \code{stress}, \code{pairs}, \code{distance_in}, and
 }
 \description{
 Returns the root mean squared difference between matched sampled input and
-output distances. By default, both spaces use squared Euclidean distances
+output distances. By default, both spaces use Euclidean distances
 and each distance vector is scaled separately to \verb{[0, 1]}.
 }
 \details{
@@ -66,11 +66,11 @@ is a concern.
 }
 \section{Choosing distances}{
 
-For ordinary Euclidean distances, set \code{metric_in = "euclidean"} and
-\code{metric_out = "euclidean"}. These are the defaults in
-\code{\link[=random_pair_distance_band_profile]{random_pair_distance_band_profile()}}. Use the same \code{pairs} when comparing
-the two choices. Squaring changes the relative sizes of distances and
-preserves their order in exact arithmetic. Rounding can change ties.
+To reproduce the squared Euclidean distances used by default in quadra
+0.5.0 and earlier, set \code{metric_in = "sqeuclidean"} and
+\code{metric_out = "sqeuclidean"}. Use the same \code{pairs} when comparing the two
+choices. Squaring distances can change Pearson correlation, EMD and stress.
+Spearman correlation stays the same if the ranks and ties are unchanged.
 }
 
 \section{Numerical failures}{
@@ -104,7 +104,7 @@ pairs <- sample_pairs(nrow(iris_x), n_pairs = 1000)
 random_pair_distance_stress(iris_x, iris_pca2, pairs = pairs)
 random_pair_distance_stress(
   iris_x, iris_pca2, pairs = pairs,
-  metric_in = "euclidean", metric_out = "euclidean"
+  metric_in = "sqeuclidean", metric_out = "sqeuclidean"
 )
 }
 \references{

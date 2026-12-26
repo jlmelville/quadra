@@ -1,10 +1,3 @@
-pair_sqeuclidean <- function(x, pairs) {
-  delta <-
-    x[pairs[, "endpoint1"], , drop = FALSE] -
-    x[pairs[, "endpoint2"], , drop = FALSE]
-  rowSums(delta^2)
-}
-
 scale_to_unit_interval <- function(x) {
   x <- x - min(x)
   xmax <- max(x)
@@ -48,7 +41,7 @@ test_that("sample_pairs validates its counts", {
   )
 })
 
-test_that("explicit pair details match a direct R calculation", {
+test_that("explicit pairs use ordinary Euclidean distances by default", {
   # fmt: skip
   xin <- matrix(
     c(
@@ -86,8 +79,8 @@ test_that("explicit pair details match a direct R calculation", {
     byrow = TRUE
   )
   pairs <- canonical_pairs(supplied)
-  distance_in <- pair_sqeuclidean(xin, pairs)
-  distance_out <- pair_sqeuclidean(xout, pairs)
+  distance_in <- as.matrix(stats::dist(xin))[pairs]
+  distance_out <- as.matrix(stats::dist(xout))[pairs]
 
   pearson <- random_pair_distance_correlation(
     xin,
@@ -188,6 +181,28 @@ test_that("explicit pair details match a direct R calculation", {
   expect_equal(reversed$distance_out, rev(stress_scaled$distance_out))
 })
 
+test_that("squared Euclidean distances remain available for all pair scores", {
+  x <- cbind(0:3)
+  y <- cbind(c(0, 2, 3, 4))
+  pairs <- cbind(1L, 2:4)
+  for (metric in list(
+    random_pair_distance_correlation,
+    random_pair_distance_emd,
+    random_pair_distance_stress
+  )) {
+    result <- metric(
+      x,
+      y,
+      pairs = pairs,
+      metric_in = "sqeuclidean",
+      metric_out = "sqeuclidean",
+      ret_extra = TRUE
+    )
+    expect_equal(result$distance_in, c(1, 4, 9))
+    expect_equal(result$distance_out, c(4, 9, 16))
+  }
+})
+
 test_that("implicit pair details retain the evaluated sample", {
   metrics <- list(
     correlation = random_pair_distance_correlation,
@@ -211,12 +226,12 @@ test_that("implicit pair details retain the evaluated sample", {
     )
     expect_equal(
       detailed$distance_in,
-      pair_sqeuclidean(m, detailed$pairs),
+      as.matrix(stats::dist(m))[detailed$pairs],
       info = metric_name
     )
     expect_equal(
       detailed$distance_out,
-      pair_sqeuclidean(n, detailed$pairs),
+      as.matrix(stats::dist(n))[detailed$pairs],
       info = metric_name
     )
   }

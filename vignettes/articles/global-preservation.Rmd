@@ -105,10 +105,12 @@ compare their ranks. [Becht and colleagues](https://doi.org/10.1038/nbt.4314) co
 when evaluating UMAP. The sampled Spearman comparison draws on
 [drnb](https://github.com/jlmelville/drnb).
 
-Correlation, EMD and stress all use squared Euclidean distances in both spaces by default.
-For ordinary Euclidean distances, set `metric_in = "euclidean"` and `metric_out = "euclidean"`.
-Keep the same `pairs` when you compare the two choices. Squaring distances can change Pearson
-correlation. Spearman correlation stays the same if the ranks and ties stay the same.
+`Xin` and `metric_in` define the reference geometry. Pair correlation,
+EMD and stress use Euclidean distances in both spaces by default.
+To reproduce the defaults in quadra 0.5.0 and earlier, set
+`metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`.
+Squaring distances can change Pearson's correlation. Spearman's stays
+the same if the ranks and ties are unchanged.
 
 ## Earth-Mover's Distance
 
@@ -148,16 +150,12 @@ c(
     x,
     y,
     pairs = pairs,
-    metric_in = "euclidean",
-    metric_out = "euclidean",
     range_scale = FALSE
   ),
   stress = random_pair_distance_stress(
     x,
     y,
     pairs = pairs,
-    metric_in = "euclidean",
-    metric_out = "euclidean",
     range_scale = FALSE
   ),
   neighbor_overlap = mean(nbr_pres(
@@ -189,9 +187,7 @@ c(
   range_scaled_rmse = random_pair_distance_stress(
     x,
     y,
-    pairs = pairs,
-    metric_in = "euclidean",
-    metric_out = "euclidean"
+    pairs = pairs
   ),
   fitted_scale_stress = random_pair_distance_band_profile(
     x,
@@ -244,7 +240,7 @@ data.frame(
 stopifnot(
   collapse_stress$stress == 0,
   random_pair_distance_emd(equidistant, collapsed, pairs = collapse_pairs) == 0,
-  all(collapse_stress$distance_in == 2),
+  all(collapse_stress$distance_in == sqrt(2)),
   all(collapse_stress$distance_out == 0)
 )
 ```

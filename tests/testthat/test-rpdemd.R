@@ -1,32 +1,37 @@
-test_that("random pair distance emd", {
+test_that("sampled EMD compares the sorted Euclidean distances", {
+  scale01 <- function(x) (x - min(x)) / diff(range(x))
+  for (threads in c(0, 2)) {
+    set.seed(42)
+    result <- random_pair_distance_emd(
+      m,
+      n,
+      n_pairs = 1000,
+      n_threads = threads,
+      ret_extra = TRUE
+    )
+    din <- sort(as.matrix(stats::dist(m))[result$pairs])
+    dout <- sort(as.matrix(stats::dist(n))[result$pairs])
+    expect_equal(result$emd, mean(abs(scale01(din) - scale01(dout))))
+
+    set.seed(42)
+    expect_equal(
+      random_pair_distance_emd(
+        m,
+        n,
+        n_pairs = 1000,
+        n_threads = threads,
+        range_scale = FALSE
+      ),
+      mean(abs(din - dout))
+    )
+  }
+
+  set.seed(42)
+  emd <- random_pair_distance_emd(m, n, n_pairs = 1000)
   set.seed(42)
   expect_equal(
-    random_pair_distance_emd(m, n, n_pairs = 100000),
-    0.13,
-    tolerance = 0.01
-  )
-  set.seed(42)
-  expect_equal(
-    random_pair_distance_emd(
-      t(m),
-      t(n),
-      n_pairs = 100000,
-      is_transposed = TRUE
-    ),
-    0.13,
-    tolerance = 0.01
-  )
-  set.seed(42)
-  expect_equal(
-    random_pair_distance_emd(m, n, n_pairs = 100000, n_threads = 2),
-    0.13,
-    tolerance = 0.01
-  )
-  set.seed(42)
-  expect_equal(
-    random_pair_distance_emd(m, n, n_pairs = 100000, range_scale = FALSE),
-    1.035,
-    tolerance = 0.02
+    random_pair_distance_emd(t(m), t(n), n_pairs = 1000, is_transposed = TRUE),
+    emd
   )
 })
 

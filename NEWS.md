@@ -1,5 +1,15 @@
 # quadra 0.5.0.9000
 
+## Breaking change
+
+* `random_pair_distance_correlation()`, `random_pair_distance_emd()` and
+  `random_pair_distance_stress()` now use Euclidean distances by default in
+  both spaces. This can change Pearson correlation, EMD and stress even for
+  the same pairs. To reproduce the previous defaults, set
+  `metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`.
+
+## New features
+
 * `exact_rank_profiles(..., edges = TRUE)` shows which neighbors each query
   lost, gained or retained. Compare their ranks and Euclidean distances in
   the reference and each embedding.
