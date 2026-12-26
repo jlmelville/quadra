@@ -12,7 +12,8 @@ apart. Which of those would matter for the way you intend to use the map?
 |---|---|
 | Who stayed nearby? | `nn_preservation()` counts how many of the original neighbors each point keeps. |
 | Do dense regions stay dense? | `local_radius_correlation()` checks whether points with small neighborhood radii in the input still have small radii on the map. |
-| Do distances keep their order? | `random_triplet_accuracy()` takes a point and two others. How often does the closer one stay closer? |
+| Which of two points is closer to a third? | `random_triplet_accuracy()` checks how often the closer one stays closer. |
+| Do distances across the map keep their order? | Use [Spearman's rank correlation](global-preservation.html) on a sample of pairs. |
 | Can I retrieve a label? | `label_precision()` counts matches among the first few neighbors. `roc_auc()` and `pr_auc()` assess the full ranking. |
 | Did a patch change shape? | `local_procrustes()` aligns the same points in both spaces. See what happened to [one patch of the Swiss roll](reference-geometry.html#compare-local-shape-after-alignment). |
 | Can a few points dominate the map? | Compare coordinate spread with fitted-scale stress. See [the two digits that set the scale of an LTSA map](ltsa-map-spread.html). |
@@ -73,7 +74,9 @@ allocations remain. The MNIST workflow ran exact coordinate ranks for all 5,000 
 
 ### Which scores would I use to compare UMAP or t-SNE fits?
 
-For a sweep over initializations or parameter settings, I'd start with two scores on every fit.
+For a sweep over initializations or parameter settings, I usually want to know who
+stays nearby and which of two other points is closer to each observation. For the
+ordering of distances across the whole map, see [Global preservation](global-preservation.html).
 
 1. **Neighbor overlap.** I use `nn_preservation()` at two fixed sizes, say `k = c(15, 50)`.
    A map can keep the closest few images and lose its lead farther down the list. Build the
@@ -81,9 +84,7 @@ For a sweep over initializations or parameter settings, I'd start with two score
    `n_neighbors` or t-SNE's perplexity. Build a fresh graph for each map. At full MNIST size
    I'd supply an exact 2D graph from a k-d tree or use `nn_method_out = "nnd"` and spot-check
    the approximate search. The default output search is brute force.
-2. **Random triplet accuracy.** Two maps can keep the same neighbors and put whole groups in
-   different places. Given an anchor and two other images, which image was closer to the anchor
-   in the input, and is it still closer on the map? I'd start with five triplets per observation.
+2. **Random triplet accuracy.** I'd start with five triplets per observation.
    For 60,000 rows that's 300,000 comparisons. Draw them once with `sample_triplets()` and pass
    the same `triplets` to `random_triplet_accuracy()` for every fit. This calculation needs dense
    coordinates. If the input is too large to store densely, I'd stick with graph overlap.
@@ -104,15 +105,24 @@ triplets <- sample_triplets(nrow(x), 5)
 score_fit <- function(size, seed) {
   y <- fit_umap(size, seed)
   c(
-    nn_preservation(pca_nn$nn_in, y, k = c(15, 50)),
-    triplet = random_triplet_accuracy(x, y, triplets = triplets)
+    nn_preservation(
+      pca_nn$nn_in,
+      y,
+      k = c(15, 50)
+    ),
+    triplet = random_triplet_accuracy(
+      x,
+      y,
+      triplets = triplets
+    )
   )
 }
 seeds <- c(414, 437, 458)
 changes <- t(vapply(
   seeds,
   function(seed) {
-    score_fit(30, seed) - score_fit(15, seed)
+    score_fit(30, seed) -
+      score_fit(15, seed)
   },
   numeric(3)
 ))
@@ -150,8 +160,19 @@ rank the other 4,999 images. The mean gives each sampled query equal weight.
 ```{r overview-sample-queries, eval=FALSE}
 set.seed(42)
 queries <- sample.int(nrow(x), 500)
-profiles <- exact_rank_profiles(x, maps, k = 15, query_rows = queries)
-vapply(profiles, function(p) mean(p$trustworthiness[, 1]), numeric(1))
+profiles <- exact_rank_profiles(
+  x,
+  maps,
+  k = 15,
+  query_rows = queries
+)
+vapply(
+  profiles,
+  function(p) {
+    mean(p$trustworthiness[, 1])
+  },
+  numeric(1)
+)
 head(data.frame(
   row = queries,
   PCA = profiles$PCA$retained[, 1],
@@ -227,21 +248,9 @@ shared neighbors. [Fujiwara and colleagues](https://arxiv.org/abs/2206.13891) de
 
 ## Global Distance Preservation
 
-`quadra` also contains random triplet and random pair distance methods for
-global structure preservation:
-
-* `random_triplet_accuracy()` checks whether sampled distance orderings are preserved, as in
-  [Wang and colleagues](https://jmlr.org/papers/v22/20-1061.html).
-* `random_pair_distance_correlation()` measures Pearson or Spearman correlation between sampled
-  input and output distances. See [Becht and colleagues](https://doi.org/10.1038/nbt.4314) and
-  [drnb](https://github.com/jlmelville/drnb).
-* `random_pair_distance_emd()` compares sampled distance distributions using Earth Mover's Distance,
-  following [Heiser and Lau](https://doi.org/10.1016/j.celrep.2020.107576) and their
-  [code](https://github.com/KenLauLab/DR-structure-preservation).
-* `random_pair_distance_stress()` compares matched sampled distances with a root mean squared
-  difference. This comparison draws on [drnb](https://github.com/jlmelville/drnb).
-
-For these metrics, `Xin` and `metric_in` define the reference geometry.
+[Global preservation](global-preservation.html) shows when triplet accuracy and
+Spearman's rank correlation favor different maps. It also covers Pearson correlation,
+Earth Mover's Distance (EMD) and stress.
 
 The [identity-permutation example](global-preservation.html#identical-scatterplots-different-point-identities)
 shows which metrics notice when the same plotted positions belong to different observations.
