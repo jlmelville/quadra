@@ -31,9 +31,9 @@ their local radii on the map.
 knitr::include_graphics("figures/iris-pca-density.png")
 ```
 
-Purple marks the 30 flowers with the smallest radii. In the original data
-they're all setosas. That's also true on the unscaled map. On the scaled
-map only 14 of the 30 are setosas.
+You have to look a bit closely (dark mode shows it better) but the color scale on top row of images indicates that in the original space, the center of the setosa cluster is denser than the versicolor/virginica cluster. Now look at the bottom row where we color using the density of the mapped distances. The left hand image shows that unscaled PCA preserves that. However, scaled PCA has now made the center of the versicolor/virginica about as dense as the setosa dataset.
+
+So although both methods are putting the density where it belongs, the unscaled PCA is doing a better job of preserving the relative density in the original data. This is something we might want to evaluate, and the `local_radius_correlation` gives us a tool to do so.
 
 ## Local radius correlation
 
