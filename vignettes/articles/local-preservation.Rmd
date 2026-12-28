@@ -10,8 +10,15 @@ local radius correlation for relative neighborhood scale, mutual-neighbor
 correlation for reciprocal graph structure, and RNX to inspect agreement over
 multiple neighborhood sizes.
 
-The examples use exact brute-force neighbors so their results are deterministic
-on this small dataset.
+The Iris examples use brute force for both searches. On larger datasets you can
+usually leave `nn_method_in` and `nn_method_out` at `"auto"`.
+
+Quadra chooses separately for the input and the map. For dense 2D or 3D data
+with Euclidean or squared Euclidean distances, it uses an exact k-d tree if
+rnndescent provides `kdtree_knn()`. Otherwise it uses approximate neighbor
+descent for the input and brute force for the map. For example, with the tree
+available, comparing a 3D point cloud with a 2D projection uses exact neighbors
+in both spaces.
 
 ```{r local-setup}
 library(quadra)
@@ -81,9 +88,12 @@ range(collapse_dout[row(collapse_dout) != col(collapse_dout)])
 stopifnot(all(collapse_preservation == 1), all(collapse_dout == 0))
 ```
 
-Graph-based functions such as `nn_preservation()` select exactly `k` neighbors, but tied selections
-can still reflect arbitrary ordering. Supplied neighbor graphs use their given order; exact-rank
-metrics break distance ties by column order. For collapsed or nearly collapsed embeddings, inspect raw
+Graph-based functions such as `nn_preservation()` select exactly `k` neighbors.
+On a square grid, for example, an interior point has four equally close neighbors.
+At `k = 1`, two searches can pick different points even when you compare the grid
+with itself. The k-d tree breaks ties by observation index, so using it in both
+spaces gives a score of 1 for identical coordinates. Supplied graphs use their
+given order. For collapsed or nearly collapsed embeddings, inspect raw
 output distances or coordinate spread alongside neighborhood scores. The
 [global preservation guide](global-preservation.html#check-output-scale-alongside-scores)
 shows how detailed pair results expose raw distances even when the metric independently rescales
@@ -567,11 +577,11 @@ for an example with real data.
 
 ## Using Existing Neighbor Graphs
 
-If you ask for the nearest neighbor of each point, how wide should the search graph be?
-With just one neighbor, the approximate search has very few links to follow. Even
-`nn_preservation(x, x, k = 1, min_search_k = 1)` can score close to zero. By default
-Quadra asks for at least 30 neighbors when it can, plus one to allow for the point itself.
-The score still uses just the first neighbor.
+With NN-descent, a search graph with just one neighbor per point gives the search very
+few links to follow. Even `nn_preservation(x, x, k = 1, nn_method_in = "nnd", min_search_k = 1)`
+can score close to zero. By default Quadra asks NN-descent for at least 30 neighbors
+when it can, plus one to allow for the point itself. The score still uses just the
+first neighbor. Exact searches ignore `min_search_k`.
 
 To choose a width, compare the approximate input graph with brute force on a sample of
 queries, keeping the full candidate pool, distance metric and tie rule fixed.
