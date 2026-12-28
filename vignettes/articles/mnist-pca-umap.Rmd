@@ -1,6 +1,6 @@
 ---
 title: "Evaluating PCA, UMAP and t-SNE on MNIST"
-description: "Compare neighborhood, distance, and label preservation on the same digits."
+description: "Compare neighbor and distance preservation with same-digit retrieval on MNIST."
 ---
 
 ## Which embedding would you use?
@@ -11,9 +11,10 @@ a closer look at the neighbors. Which map you would use depends on what you want
 - **Can I trust the nearest images?** UMAP keeps 34% of the 15 closest pixel neighbors on average,
   compared with 6% for PCA. For one handwritten 7, though, UMAP's nearest image ranks 3,331st in
   pixel space. [Inspect the two nearest images](#inspect-the-closest-neighbors-within-the-first-15).
-- **Does keeping more neighbors help me find the same digit?** t-SNE's nearest image has the
-  right digit for 937 of 1,000 queries, compared with 877 for UMAP. Across the full ranking,
-  UMAP has the higher mean area under the precision-recall curve (PR AUC) for same-digit retrieval.
+- **Does keeping more neighbors help me find the same digit?** The nearest image shows the
+  same digit for 937 of 1,000 queries in t-SNE, 936 in pixel space and 877 in UMAP.
+  Across the full ranking, UMAP has a higher mean area under the precision-recall curve
+  (PR AUC) than t-SNE for same-digit retrieval.
   [Look at the handwritten 2, 4 and 6 and their neighbors](#umap-versus-tsne).
 - **Would an exact search or a larger candidate pool change the answer?** UMAP keeps its lead on
   the [exact-search spot check](#spot-check-the-pixel-neighbor-search). In UMAP, 0s keep more of
@@ -70,8 +71,10 @@ rm(digits)
 
 ### Fit and plot two embeddings
 
-The 5,000 training images are balanced by digit. Both fits use the same pixels on a 0–1 scale,
-with no per-pixel standardization. For UMAP I use `uwot`'s implementation of the method of
+I used the labels to sample 500 images of each digit. None of the three methods
+uses the labels to fit the map. The pixels are on a 0–1 scale with no per-pixel
+standardization.
+For UMAP I use `uwot`'s implementation of the method of
 McInnes, Healy and Melville. [UMAP paper](https://arxiv.org/abs/1802.03426) ·
 [uwot](https://github.com/jlmelville/uwot)
 
@@ -1082,46 +1085,57 @@ for (i in examples) {
 
 </details>
 
-### How many of the first few neighbors have the right digit?
+### How many of the first few neighbors show the same digit?
 
-Suppose you only look at the five images closest to a query on the map. If four show the same
-digit as the query, its precision at five is 4/5. Keep the same 4,999 candidates and count the
-matching digits among the first one, five and fifteen. Each entry below is the mean percentage
-that match, giving each query equal weight.
+If four of the five nearest images show the same digit as the query, its precision at
+five is 4/5. How well can we do just by looking for the nearest images in pixel space?
+Here are the mean precisions for the same 1,000 queries, each with 4,999 candidates.
 
-| Queries | Map | First 1 | First 5 | First 15 |
-| --- | --- | ---: | ---: | ---: |
-| All 1,000 | UMAP | 87.7% | 87.8% | 87.5% |
-| All 1,000 | t-SNE | 93.7% | 90.2% | 88.4% |
-| Selected 414 | UMAP | 89.4% | 89.7% | 89.5% |
-| Selected 414 | t-SNE | 94.0% | 91.5% | 89.0% |
+| Space | First 1 | First 5 | First 15 |
+| --- | ---: | ---: | ---: |
+| Pixels | 93.6% | 90.9% | 85.7% |
+| UMAP | 87.7% | 87.8% | 87.5% |
+| t-SNE | 93.7% | 90.2% | 88.4% |
 
-Across all 1,000 queries, t-SNE finds more matching digits on average at each cutoff. Its lead
-shrinks from six percentage points at the first neighbor to about one at fifteen. UMAP's higher
-full-ranking PR AUC tells you which map retrieves the other 499 images of the digit better
-overall. For someone looking only at the first few images, t-SNE does better here.
+For these fits, t-SNE finds 60 more matches than UMAP at the first neighbor, but
+only one more than we got from the pixels. At five neighbors, pixel distance gives
+the highest precision. At fifteen, both maps retrieve more matches than the pixels.
+UMAP overtakes t-SNE when we use PR AUC to assess the full ranking.
 
-The last two rows use the 414 queries where t-SNE retained more pixel neighbors and UMAP had
-higher PR AUC. Even in this group, the first neighbor has the right digit in t-SNE alone for
-30 queries and in UMAP alone for 11. By fifteen neighbors, UMAP has a small lead in mean
-precision for these selected queries.
-
-If you already have a neighbor graph, use `label_precision()` to count matches.
-For example, the UMAP graph from the search check includes all 5,000 rows.
-Only the 1,000 audit images act as queries.
+We already have a [pixel neighbor graph](#spot-check-the-pixel-neighbor-search)
+for all 5,000 images, saved as `pca_nn$nn_in`. Give `label_precision()` the graph
+and the 1,000 query rows.
 
 ```{r mnist-graph-precision, eval=FALSE}
-label_precision(umap_nn$nn_out, label, k = c(1, 5, 15), query_rows = audit)
+depth <- c(1L, 5L, 15L)
+pixels <- label_precision(
+  pca_nn$nn_in,
+  label,
+  k = depth,
+  query_rows = audit,
+  ret_extra = TRUE
+)
+round(100 * pixels$precision, 1)
 ```
 
-The calculation below starts from coordinates and breaks ties by row position.
-A graph can order tied neighbors differently.
+Now compare the two maps on the 414 queries where t-SNE retained more pixel neighbors
+but UMAP had higher PR AUC. For 30 of them, the nearest image shows the same digit
+in t-SNE alone. For 11, it does so in UMAP alone. By fifteen neighbors, UMAP has a
+small lead on this subset.
+
+| Map | First 1 | First 5 | First 15 |
+| --- | ---: | ---: | ---: |
+| UMAP | 89.4% | 89.7% | 89.5% |
+| t-SNE | 94.0% | 91.5% | 89.0% |
 
 <details>
 <summary>Count matching digits at each depth</summary>
 
+For the two maps, start from coordinates and break ties by row position.
+The pixel graph uses its stored order. The selected queries can change when you
+refit the maps, so the code also reports pixel precision for your subset.
+
 ```{r mnist-tsne-precision, eval=FALSE}
-depth <- c(1L, 5L, 15L)
 digit_precision <- function(y) {
   t(vapply(
     audit,
@@ -1134,7 +1148,10 @@ digit_precision <- function(y) {
     numeric(length(depth))
   ))
 }
-precision <- lapply(digit_maps, digit_precision)
+precision <- c(
+  list(Pixels = pixels$query_precision),
+  lapply(digit_maps, digit_precision)
+)
 mean_percent <- function(rows) {
   scores <- vapply(
     precision,
