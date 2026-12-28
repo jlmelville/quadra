@@ -279,8 +279,8 @@ Sample observation pairs or anchored triplets.
 - [Evaluating PCA, UMAP and t-SNE on
   MNIST](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.md):
 
-  Compare neighborhood, distance, and label preservation on the same
-  digits.
+  Compare neighbor and distance preservation with same-digit retrieval
+  on MNIST.
 
 - [When two digits set the scale of an LTSA
   map](https://jlmelville.github.io/quadra/articles/ltsa-map-spread.md):

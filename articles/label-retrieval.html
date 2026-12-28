@@ -104,10 +104,14 @@ the same order for ties.</p>
 <pre><code><span><span class="co">##              precision1 precision5 precision15</span></span>
 <span><span class="co">## measurements       0.96  0.9466667   0.9302222</span></span>
 <span><span class="co">## PCA                0.96  0.9506667   0.9240000</span></span></code></pre>
-<p>A flower can lose a neighbor and gain another of the same species.
-Its neighbor overlap then falls while its precision stays the same. Each
-query has equal weight. If a flower were the only one of its species, it
-would score zero at every cutoff.</p>
+<p>PCA used the four measurements on each flower. It didn’t use the
+species labels. If you’re looking for other flowers of the same species,
+label precision tells you how useful the map is for that purpose.
+Neighbor overlap tells you how many of the original neighbors it kept. A
+flower can lose a neighbor and gain another of the same species, leaving
+its precision unchanged.</p>
+<p>Each query has equal weight. If a flower were the only one of its
+species, it would score zero at every cutoff.</p>
 </div>
 <div class="section level2">
 <h2 id="assess-the-full-ranking">Assess the full ranking<a class="anchor" aria-label="anchor" href="#assess-the-full-ranking"></a>
@@ -242,10 +246,8 @@ and candidate IDs for each pair.</p>
 <span><span class="co">## 4       B       C   1            18               0.000            0.000</span></span>
 <span><span class="co">## 5       B       D   1            18               0.000           -0.556</span></span>
 <span><span class="co">## 6       C       D   1            18              -0.556            0.000</span></span></code></pre>
-<p>The negative rows identify the pairs that were merged. Positive
-changes in other comparisons mean retrieval became easier between those
-labels. That can help flag separation exaggerated by an embedding. <a href="https://arxiv.org/abs/2308.00278" class="external-link">Jeon et al. on class-pair
-distortion</a></p>
+<p>ROC AUC falls only for the pairs that merged. Merging the columns
+affects A–B and C–D. Merging the rows affects A–C and B–D.</p>
 </div>
 <div class="section level2">
 <h2 id="compare-centroid-separation">Which centroid is closer?<a class="anchor" aria-label="anchor" href="#compare-centroid-separation"></a>

@@ -12,8 +12,8 @@
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Evaluating PCA, UMAP and t-SNE on MNIST">
-<meta name="description" content="Compare neighborhood, distance, and label preservation on the same digits.">
-<meta property="og:description" content="Compare neighborhood, distance, and label preservation on the same digits.">
+<meta name="description" content="Compare neighbor and distance preservation with same-digit retrieval on MNIST.">
+<meta property="og:description" content="Compare neighbor and distance preservation with same-digit retrieval on MNIST.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -86,11 +86,11 @@ space. <a href="#inspect-the-closest-neighbors-within-the-first-15">Inspect the
 two nearest images</a>.</li>
 <li>
 <strong>Does keeping more neighbors help me find the same
-digit?</strong> t-SNE’s nearest image has the right digit for 937 of
-1,000 queries, compared with 877 for UMAP. Across the full ranking, UMAP
-has the higher mean area under the precision-recall curve (PR AUC) for
-same-digit retrieval. <a href="#umap-versus-tsne">Look at the
-handwritten 2, 4 and 6 and their neighbors</a>.</li>
+digit?</strong> The nearest image shows the same digit for 937 of 1,000
+queries in t-SNE, 936 in pixel space and 877 in UMAP. Across the full
+ranking, UMAP has a higher mean area under the precision-recall curve
+(PR AUC) than t-SNE for same-digit retrieval. <a href="#umap-versus-tsne">Look at the handwritten 2, 4 and 6 and their
+neighbors</a>.</li>
 <li>
 <strong>Would an exact search or a larger candidate pool change the
 answer?</strong> UMAP keeps its lead on the <a href="#spot-check-the-pixel-neighbor-search">exact-search spot
@@ -154,11 +154,11 @@ own fit when following individual images.</p>
 <div class="section level3">
 <h3 id="fit-and-plot-two-embeddings">Fit and plot two embeddings<a class="anchor" aria-label="anchor" href="#fit-and-plot-two-embeddings"></a>
 </h3>
-<p>The 5,000 training images are balanced by digit. Both fits use the
-same pixels on a 0–1 scale, with no per-pixel standardization. For UMAP
-I use <code>uwot</code>’s implementation of the method of McInnes, Healy
-and Melville. <a href="https://arxiv.org/abs/1802.03426" class="external-link">UMAP paper</a>
-· <a href="https://github.com/jlmelville/uwot" class="external-link">uwot</a></p>
+<p>I used the labels to sample 500 images of each digit. None of the
+three methods uses the labels to fit the map. The pixels are on a 0–1
+scale with no per-pixel standardization. For UMAP I use
+<code>uwot</code>’s implementation of the method of McInnes, Healy and
+Melville. <a href="https://arxiv.org/abs/1802.03426" class="external-link">UMAP paper</a> · <a href="https://github.com/jlmelville/uwot" class="external-link">uwot</a></p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">pca</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/prcomp.html" class="external-link">prcomp</a></span><span class="op">(</span><span class="va">x</span>, rank. <span class="op">=</span> <span class="fl">2</span><span class="op">)</span><span class="op">$</span><span class="va">x</span></span>
 <span><span class="va">fit_umap</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">n_neighbors</span>, <span class="va">seed</span><span class="op">)</span> <span class="op">{</span></span>
@@ -1112,16 +1112,64 @@ Select the examples, inspect their scores and draw their neighbors
 <span>  <span class="op">}</span></span>
 <span><span class="op">}</span></span></code></pre></div>
 </details><div class="section level3">
-<h3 id="how-many-of-the-first-few-neighbors-have-the-right-digit">How many of the first few neighbors have the right digit?<a class="anchor" aria-label="anchor" href="#how-many-of-the-first-few-neighbors-have-the-right-digit"></a>
+<h3 id="how-many-of-the-first-few-neighbors-show-the-same-digit">How many of the first few neighbors show the same digit?<a class="anchor" aria-label="anchor" href="#how-many-of-the-first-few-neighbors-show-the-same-digit"></a>
 </h3>
-<p>Suppose you only look at the five images closest to a query on the
-map. If four show the same digit as the query, its precision at five is
-4/5. Keep the same 4,999 candidates and count the matching digits among
-the first one, five and fifteen. Each entry below is the mean percentage
-that match, giving each query equal weight.</p>
+<p>If four of the five nearest images show the same digit as the query,
+its precision at five is 4/5. How well can we do just by looking for the
+nearest images in pixel space? Here are the mean precisions for the same
+1,000 queries, each with 4,999 candidates.</p>
 <table class="table">
 <thead><tr class="header">
-<th>Queries</th>
+<th>Space</th>
+<th align="right">First 1</th>
+<th align="right">First 5</th>
+<th align="right">First 15</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Pixels</td>
+<td align="right">93.6%</td>
+<td align="right">90.9%</td>
+<td align="right">85.7%</td>
+</tr>
+<tr class="even">
+<td>UMAP</td>
+<td align="right">87.7%</td>
+<td align="right">87.8%</td>
+<td align="right">87.5%</td>
+</tr>
+<tr class="odd">
+<td>t-SNE</td>
+<td align="right">93.7%</td>
+<td align="right">90.2%</td>
+<td align="right">88.4%</td>
+</tr>
+</tbody>
+</table>
+<p>For these fits, t-SNE finds 60 more matches than UMAP at the first
+neighbor, but only one more than we got from the pixels. At five
+neighbors, pixel distance gives the highest precision. At fifteen, both
+maps retrieve more matches than the pixels. UMAP overtakes t-SNE when we
+use PR AUC to assess the full ranking.</p>
+<p>We already have a <a href="#spot-check-the-pixel-neighbor-search">pixel neighbor graph</a>
+for all 5,000 images, saved as <code>pca_nn$nn_in</code>. Give
+<code><a href="../reference/label_precision.html">label_precision()</a></code> the graph and the 1,000 query rows.</p>
+<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">depth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">5L</span>, <span class="fl">15L</span><span class="op">)</span></span>
+<span><span class="va">pixels</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/label_precision.html">label_precision</a></span><span class="op">(</span></span>
+<span>  <span class="va">pca_nn</span><span class="op">$</span><span class="va">nn_in</span>,</span>
+<span>  <span class="va">label</span>,</span>
+<span>  k <span class="op">=</span> <span class="va">depth</span>,</span>
+<span>  query_rows <span class="op">=</span> <span class="va">audit</span>,</span>
+<span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">100</span> <span class="op">*</span> <span class="va">pixels</span><span class="op">$</span><span class="va">precision</span>, <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<p>Now compare the two maps on the 414 queries where t-SNE retained more
+pixel neighbors but UMAP had higher PR AUC. For 30 of them, the nearest
+image shows the same digit in t-SNE alone. For 11, it does so in UMAP
+alone. By fifteen neighbors, UMAP has a small lead on this subset.</p>
+<table class="table">
+<thead><tr class="header">
 <th>Map</th>
 <th align="right">First 1</th>
 <th align="right">First 5</th>
@@ -1129,28 +1177,12 @@ that match, giving each query equal weight.</p>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>All 1,000</td>
-<td>UMAP</td>
-<td align="right">87.7%</td>
-<td align="right">87.8%</td>
-<td align="right">87.5%</td>
-</tr>
-<tr class="even">
-<td>All 1,000</td>
-<td>t-SNE</td>
-<td align="right">93.7%</td>
-<td align="right">90.2%</td>
-<td align="right">88.4%</td>
-</tr>
-<tr class="odd">
-<td>Selected 414</td>
 <td>UMAP</td>
 <td align="right">89.4%</td>
 <td align="right">89.7%</td>
 <td align="right">89.5%</td>
 </tr>
 <tr class="even">
-<td>Selected 414</td>
 <td>t-SNE</td>
 <td align="right">94.0%</td>
 <td align="right">91.5%</td>
@@ -1158,30 +1190,14 @@ that match, giving each query equal weight.</p>
 </tr>
 </tbody>
 </table>
-<p>Across all 1,000 queries, t-SNE finds more matching digits on average
-at each cutoff. Its lead shrinks from six percentage points at the first
-neighbor to about one at fifteen. UMAP’s higher full-ranking PR AUC
-tells you which map retrieves the other 499 images of the digit better
-overall. For someone looking only at the first few images, t-SNE does
-better here.</p>
-<p>The last two rows use the 414 queries where t-SNE retained more pixel
-neighbors and UMAP had higher PR AUC. Even in this group, the first
-neighbor has the right digit in t-SNE alone for 30 queries and in UMAP
-alone for 11. By fifteen neighbors, UMAP has a small lead in mean
-precision for these selected queries.</p>
-<p>If you already have a neighbor graph, use
-<code><a href="../reference/label_precision.html">label_precision()</a></code> to count matches. For example, the UMAP
-graph from the search check includes all 5,000 rows. Only the 1,000
-audit images act as queries.</p>
-<div class="sourceCode" id="cb35"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="../reference/label_precision.html">label_precision</a></span><span class="op">(</span><span class="va">umap_nn</span><span class="op">$</span><span class="va">nn_out</span>, <span class="va">label</span>, k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">5</span>, <span class="fl">15</span><span class="op">)</span>, query_rows <span class="op">=</span> <span class="va">audit</span><span class="op">)</span></span></code></pre></div>
-<p>The calculation below starts from coordinates and breaks ties by row
-position. A graph can order tied neighbors differently.</p>
 <details><summary>
 Count matching digits at each depth
-</summary><div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">depth</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1L</span>, <span class="fl">5L</span>, <span class="fl">15L</span><span class="op">)</span></span>
-<span><span class="va">digit_precision</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">{</span></span>
+</summary><p>For the two maps, start from coordinates and break ties by row
+position. The pixel graph uses its stored order. The selected queries
+can change when you refit the maps, so the code also reports pixel
+precision for your subset.</p>
+<div class="sourceCode" id="cb36"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">digit_precision</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">y</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span></span>
 <span>    <span class="va">audit</span>,</span>
 <span>    <span class="kw">function</span><span class="op">(</span><span class="va">i</span><span class="op">)</span> <span class="op">{</span></span>
@@ -1193,7 +1209,10 @@ Count matching digits at each depth
 <span>    <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">depth</span><span class="op">)</span><span class="op">)</span></span>
 <span>  <span class="op">)</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="va">precision</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">digit_maps</span>, <span class="va">digit_precision</span><span class="op">)</span></span>
+<span><span class="va">precision</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>Pixels <span class="op">=</span> <span class="va">pixels</span><span class="op">$</span><span class="va">query_precision</span><span class="op">)</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">digit_maps</span>, <span class="va">digit_precision</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
 <span><span class="va">mean_percent</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">rows</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">scores</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span></span>
 <span>    <span class="va">precision</span>,</span>

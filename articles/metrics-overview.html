@@ -71,9 +71,10 @@
 
     
     
-<p>An embedding can put the right digit next to yours and still put two
-whole groups much too far apart. Which of those would matter for the way
-you intend to use the map?</p>
+<p>An embedding can put <a href="mnist-pca-umap.html#inspect-the-closest-neighbors-within-the-first-15">two
+handwritten 7s</a> next to each other even if they were a long way apart
+in pixel space. Are you looking for other 7s or for the images closest
+in pixels?</p>
 <div class="section level2">
 <h2 id="choosing-a-starting-metric">Choosing a Starting Metric<a class="anchor" aria-label="anchor" href="#choosing-a-starting-metric"></a>
 </h2>
@@ -467,7 +468,7 @@ in exact arithmetic. Rounding can change ties and affect neighbor
 selection, triplet accuracy or Spearman correlation.</p>
 </div>
 <div class="section level2">
-<h2 id="label-retrieval">Label Retrieval<a class="anchor" aria-label="anchor" href="#label-retrieval"></a>
+<h2 id="label-retrieval">Label Retrieval and Class Geometry<a class="anchor" aria-label="anchor" href="#label-retrieval"></a>
 </h2>
 <p><code><a href="../reference/label_precision.html">label_precision()</a></code> measures the fraction of a query’s
 first <code>k</code> neighbors that share its label. Use it when a
@@ -476,9 +477,10 @@ and a label for each row.</p>
 <p><code><a href="../reference/roc_auc.html">roc_auc()</a></code> and <code><a href="../reference/pr_auc.html">pr_auc()</a></code> rank other
 observations by distance from each query and treat matching labels as
 relevant. They require the <a href="https://cran.r-project.org/package=PRROC" class="external-link">PRROC package</a>.</p>
-<p>For each class pair, <code><a href="../reference/label_trustworthiness_continuity.html">label_trustworthiness_continuity()</a></code>
-asks how many observations fall closer to their own class centroid and
-how that fraction changes in the embedding.
+<p>You can also use labels to check how the geometry of a pair of
+classes changes. <code><a href="../reference/label_trustworthiness_continuity.html">label_trustworthiness_continuity()</a></code>
+compares the fraction of observations closer to their own class centroid
+in the input and on the map.
 <code><a href="../reference/class_angular_distortion_index.html">class_angular_distortion_index()</a></code> measures changes in the
 angles that one class subtends from points in another. These measures
 come from <a href="https://arxiv.org/abs/2308.00278" class="external-link">Jeon and

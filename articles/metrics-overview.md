@@ -1,8 +1,9 @@
 # Metric overview
 
-An embedding can put the right digit next to yours and still put two
-whole groups much too far apart. Which of those would matter for the way
-you intend to use the map?
+An embedding can put [two handwritten
+7s](https://jlmelville.github.io/quadra/articles/mnist-pca-umap.html#inspect-the-closest-neighbors-within-the-first-15)
+next to each other even if they were a long way apart in pixel space.
+Are you looking for other 7s or for the images closest in pixels?
 
 ## Choosing a Starting Metric
 
@@ -381,7 +382,7 @@ Pearson correlation, EMD and stress. It preserves distance order in
 exact arithmetic. Rounding can change ties and affect neighbor
 selection, triplet accuracy or Spearman correlation.
 
-## Label Retrieval
+## Label Retrieval and Class Geometry
 
 [`label_precision()`](https://jlmelville.github.io/quadra/reference/label_precision.md)
 measures the fraction of a query’s first `k` neighbors that share its
@@ -395,10 +396,11 @@ rank other observations by distance from each query and treat matching
 labels as relevant. They require the [PRROC
 package](https://cran.r-project.org/package=PRROC).
 
-For each class pair,
+You can also use labels to check how the geometry of a pair of classes
+changes.
 [`label_trustworthiness_continuity()`](https://jlmelville.github.io/quadra/reference/label_trustworthiness_continuity.md)
-asks how many observations fall closer to their own class centroid and
-how that fraction changes in the embedding.
+compares the fraction of observations closer to their own class centroid
+in the input and on the map.
 [`class_angular_distortion_index()`](https://jlmelville.github.io/quadra/reference/class_angular_distortion_index.md)
 measures changes in the angles that one class subtends from points in
 another. These measures come from [Jeon and

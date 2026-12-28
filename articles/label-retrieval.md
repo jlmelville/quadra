@@ -42,10 +42,15 @@ rbind(
     ## measurements       0.96  0.9466667   0.9302222
     ## PCA                0.96  0.9506667   0.9240000
 
-A flower can lose a neighbor and gain another of the same species. Its
-neighbor overlap then falls while its precision stays the same. Each
-query has equal weight. If a flower were the only one of its species, it
-would score zero at every cutoff.
+PCA used the four measurements on each flower. It didn’t use the species
+labels. If you’re looking for other flowers of the same species, label
+precision tells you how useful the map is for that purpose. Neighbor
+overlap tells you how many of the original neighbors it kept. A flower
+can lose a neighbor and gain another of the same species, leaving its
+precision unchanged.
+
+Each query has equal weight. If a flower were the only one of its
+species, it would score zero at every cutoff.
 
 ## Assess the full ranking
 
@@ -211,10 +216,8 @@ data.frame(
     ## 5       B       D   1            18               0.000           -0.556
     ## 6       C       D   1            18              -0.556            0.000
 
-The negative rows identify the pairs that were merged. Positive changes
-in other comparisons mean retrieval became easier between those labels.
-That can help flag separation exaggerated by an embedding. [Jeon et
-al. on class-pair distortion](https://arxiv.org/abs/2308.00278)
+ROC AUC falls only for the pairs that merged. Merging the columns
+affects A–B and C–D. Merging the rows affects A–C and B–D.
 
 ## Which centroid is closer?
 
