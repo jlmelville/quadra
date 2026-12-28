@@ -177,8 +177,9 @@ distance metrics</a>
 <strong>Neighbors.</strong> A graph with <code>k</code> neighbors
 per row stores <code>N * k</code> indices. Keep the graphs from
 <code>nn_preservation(..., ret_extra = TRUE)</code> for overlap, local
-radii (which also need distances) and reciprocal neighbors. Brute-force
-search still compares every pair. For approximate search, <a href="mnist-pca-umap.html#spot-check-the-pixel-neighbor-search">spot-check
+radii (which also need distances) and reciprocal neighbors. Request
+Euclidean distances on both sides if you plan to reuse the graphs for
+local radii. For approximate search, <a href="mnist-pca-umap.html#spot-check-the-pixel-neighbor-search">spot-check
 a few queries</a>.</li>
 <li>
 <strong>Exact ranks.</strong> For continuity or RNX at a few
@@ -249,9 +250,12 @@ see <a href="global-preservation.html">Global preservation</a>.</p>
 lose its lead farther down the list. Build the input graph once for the
 larger size and reuse it for every fit, even when varying UMAP’s
 <code>n_neighbors</code> or t-SNE’s perplexity. Build a fresh graph for
-each map. At full MNIST size I’d supply an exact 2D graph from a k-d
-tree or use <code>nn_method_out = "nnd"</code> and spot-check the
-approximate search. The default output search is brute force.</li>
+each map. With the default <code>"auto"</code> search, Quadra uses
+NN-descent for the pixels and an exact k-d tree for each 2D map if
+rnndescent provides <code>kdtree_knn()</code>. Otherwise the map search
+uses brute force. At full MNIST size, if brute force takes too long, try
+<code>nn_method_out = "nnd"</code> and spot-check the approximate
+search.</li>
 <li>
 <strong>Random triplet accuracy.</strong> I’d start with five
 triplets per observation. For 60,000 rows that’s 300,000 comparisons.

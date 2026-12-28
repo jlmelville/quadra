@@ -133,8 +133,11 @@ islands.](figures/mnist-embeddings.png)
 
 Use all 5,000 images. Reuse the pixel neighbor graph, pair sample, and
 triplet sample across both embeddings. Look at several neighborhood
-sizes, including UMAP’s fitting scale of 15. For neighbor overlap I
-count the fraction retained, as in [Chen and
+sizes, including UMAP’s fitting scale of 15. The results below use
+NN-descent for the pixels and brute force for the two maps. With
+`nn_method_out = "auto"`, Quadra can now use rnndescent’s `kdtree_knn()`
+for the maps when it’s available. For neighbor overlap I count the
+fraction retained, as in [Chen and
 Buja](https://doi.org/10.1198/jasa.2009.0111). The sampled Spearman
 comparison draws on [drnb](https://github.com/jlmelville/drnb). [Wang
 and colleagues](https://jmlr.org/papers/v22/20-1061.html) use triplet
@@ -147,11 +150,20 @@ pairs <- sample_pairs(nrow(x), 20000)
 triplets <- sample_triplets(nrow(x), 5)
 k <- c(5, 15, 50)
 set.seed(416)
-pca_nn <- nn_preservation(x, pca, k = k, n_threads = 1, ret_extra = TRUE)
+pca_nn <- nn_preservation(
+  x,
+  pca,
+  k = k,
+  nn_method_in = "nnd",
+  nn_method_out = "brute",
+  n_threads = 1,
+  ret_extra = TRUE
+)
 umap_nn <- nn_preservation(
   pca_nn$nn_in,
   umap,
   k = k,
+  nn_method_out = "brute",
   n_threads = 1,
   ret_extra = TRUE
 )
@@ -247,7 +259,7 @@ exact_hits <- vapply(
 
 How much difference does it make that I asked for 50 neighbors and kept
 the first 15? I’ll repeat the search with just 15. By default Quadra
-gives the search at least 30 neighbors to work with, so I’ll set
+gives NN-descent at least 30 neighbors to work with, so I’ll set
 `min_search_k = 15` for the narrower search. Keep the embedding graphs
 fixed and compare both lists with the exact pixel neighbors.
 
@@ -258,6 +270,7 @@ narrow <- nn_preservation(
   x,
   pca_nn$nn_out,
   k = spot_k,
+  nn_method_in = "nnd",
   min_search_k = spot_k,
   n_threads = 1,
   ret_extra = TRUE

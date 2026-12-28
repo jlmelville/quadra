@@ -56,9 +56,9 @@ averages this fraction over observations.</p>
 <span>  <span class="va">Xin</span>,</span>
 <span>  <span class="va">Xout</span>,</span>
 <span>  k <span class="op">=</span> <span class="fl">15</span>,</span>
-<span>  nn_method_in <span class="op">=</span> <span class="st">"nnd"</span>,</span>
+<span>  nn_method_in <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  metric_in <span class="op">=</span> <span class="st">"sqeuclidean"</span>,</span>
-<span>  nn_method_out <span class="op">=</span> <span class="st">"brute"</span>,</span>
+<span>  nn_method_out <span class="op">=</span> <span class="st">"auto"</span>,</span>
 <span>  metric_out <span class="op">=</span> <span class="st">"sqeuclidean"</span>,</span>
 <span>  is_transposed <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  n_threads <span class="op">=</span> <span class="fl">0</span>,</span>
@@ -98,9 +98,9 @@ non-self observations.</p></dd>
 
 
 <dt id="arg-nn-method-in">nn_method_in<a class="anchor" aria-label="anchor" href="#arg-nn-method-in"></a></dt>
-<dd><p>the nearest neighbor method to calculate the neighbors of
-<code>Xin</code>. Can be one of <code>"brute"</code> (brute force calculation) or <code>"nnd"</code>, the
-nearest neighbor descent method of Dong and co-workers (2011).</p></dd>
+<dd><p>Neighbor search for <code>Xin</code>. Use <code>"auto"</code> (the default),
+<code>"brute"</code> for brute force or <code>"nnd"</code> for approximate neighbor descent.
+See 'Choosing a neighbor search'.</p></dd>
 
 
 <dt id="arg-metric-in">metric_in<a class="anchor" aria-label="anchor" href="#arg-metric-in"></a></dt>
@@ -112,8 +112,8 @@ approximate search can still differ because of approximation or ties.</p></dd>
 
 
 <dt id="arg-nn-method-out">nn_method_out<a class="anchor" aria-label="anchor" href="#arg-nn-method-out"></a></dt>
-<dd><p>the nearest neighbor method to calculate the neighbors
-of <code>Xout</code>. See <code>nn_method_in</code> for details.</p></dd>
+<dd><p>Neighbor search for <code>Xout</code>. The choices are <code>"auto"</code>
+(the default), <code>"brute"</code> and <code>"nnd"</code>. See 'Choosing a neighbor search'.</p></dd>
 
 
 <dt id="arg-metric-out">metric_out<a class="anchor" aria-label="anchor" href="#arg-metric-out"></a></dt>
@@ -122,12 +122,8 @@ details.</p></dd>
 
 
 <dt id="arg-is-transposed">is_transposed<a class="anchor" aria-label="anchor" href="#arg-is-transposed"></a></dt>
-<dd><p>if <code>TRUE</code> then <code>Xin</code> and <code>Xout</code> are assumed to have been
-passed in transposed format, i.e. with one observation per column.
-Otherwise, <code>Xin</code> and <code>Xout</code> will be transposed. For large datasets,
-transposing can be slow, so if this function will be called multiple times
-with the same input data, it is more efficient to transpose the input data
-once outside of this function and set <code>is_transposed = TRUE</code>.</p></dd>
+<dd><p>Set to <code>TRUE</code> if observations are in columns.
+Supplied graphs always have one row per observation.</p></dd>
 
 
 <dt id="arg-n-threads">n_threads<a class="anchor" aria-label="anchor" href="#arg-n-threads"></a></dt>
@@ -146,22 +142,21 @@ for <code>Xin</code> and <code>Xout</code>.</p></dd>
 
 
 <dt id="arg-nn-args-in">nn_args_in<a class="anchor" aria-label="anchor" href="#arg-nn-args-in"></a></dt>
-<dd><p>named list of extra arguments for the selected
-nearest-neighbor method for <code>Xin</code>. See Details for naming and routing rules.</p></dd>
+<dd><p>Named list of extra search arguments for <code>Xin</code>.
+See 'Choosing a neighbor search'.</p></dd>
 
 
 <dt id="arg-nn-args-out">nn_args_out<a class="anchor" aria-label="anchor" href="#arg-nn-args-out"></a></dt>
-<dd><p>named list of extra arguments accepted by the selected
-nearest-neighbor method for <code>Xout</code>, with the same naming and ownership rules
-as <code>nn_args_in</code>.</p></dd>
+<dd><p>Named list of extra search arguments for <code>Xout</code>.
+See 'Choosing a neighbor search'.</p></dd>
 
 
 <dt id="arg-min-search-k">min_search_k<a class="anchor" aria-label="anchor" href="#arg-min-search-k"></a></dt>
 <dd><p>Minimum number of neighbors to request for an
 approximate search, before adding one for self. The search uses the
 larger of this value and <code>max(k)</code>, up to the number of other rows.
-Set to <code>1</code> to let <code>k</code> alone determine the width. Brute force, supplied
-graphs and searches initialized with a graph ignore this setting.</p></dd>
+Set to <code>1</code> to let <code>k</code> alone determine the width. Exact searches,
+supplied graphs and searches initialized with a graph ignore this setting.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -182,19 +177,28 @@ neighbor preservation per observation. Items are named <code>nnp&lt;k&gt;</code>
 <code>&lt;k&gt;</code> refers to the values provided in the <code>k</code> parameter.</p></li>
 </ul></div>
     <div class="section level2">
-    <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>By default, Quadra uses approximate nearest neighbor descent for <code>Xin</code>
-and brute force for <code>Xout</code>. If the input search misses a neighbor, even
-comparing the same coordinates with themselves can give a score below
-one. For small datasets, use <code>nn_method_in = "brute"</code>.</p>
-<p>For finer control of the nearest neighbor calculations, you can pass extra
-arguments to those functions via the <code>nn_args_in</code> and <code>nn_args_out</code> lists.
-See the documentation for the <code><a href="https://jlmelville.github.io/rnndescent/reference/brute_force_knn.html" class="external-link">rnndescent::brute_force_knn()</a></code> and
-<code><a href="https://jlmelville.github.io/rnndescent/reference/nnd_knn.html" class="external-link">rnndescent::nnd_knn()</a></code> functions for more details.</p>
+    <h2 id="choosing-a-neighbor-search">Choosing a neighbor search<a class="anchor" aria-label="anchor" href="#choosing-a-neighbor-search"></a></h2>
+
+
+<p>With <code>"auto"</code>, Quadra chooses a search separately for <code>Xin</code> and <code>Xout</code>.
+For dense data with two or three features and Euclidean or squared
+Euclidean distances, it uses the exact k-d tree if the installed
+rnndescent exports <code>kdtree_knn()</code>. Otherwise it uses approximate
+neighbor descent for <code>Xin</code> and brute force for <code>Xout</code>.</p>
+<p>The tree uses one thread, works in double precision and draws no
+random numbers. It orders neighbors by Euclidean distance, breaking ties
+by observation index, then squares the returned distances if requested.
+The other searches use single precision and can select different
+neighbors near a tie. To use the previous search methods, set
+<code>nn_method_in = "nnd"</code> and <code>nn_method_out = "brute"</code>.</p>
+<p>With <code>"auto"</code>, a nonempty <code>nn_args_in</code> selects <code><a href="https://jlmelville.github.io/rnndescent/reference/nnd_knn.html" class="external-link">rnndescent::nnd_knn()</a></code>
+for the input and a nonempty <code>nn_args_out</code> selects
+<code><a href="https://jlmelville.github.io/rnndescent/reference/brute_force_knn.html" class="external-link">rnndescent::brute_force_knn()</a></code> for the output. For example,
+<code>nn_args_in = list(n_iters = 5)</code> only affects the input search.</p>
 <p>Each <code>nn_args_*</code> value must have unique, nonempty, nonmissing names and cannot
 contain <code>X</code>, <code>data</code>, <code>k</code>, <code>metric</code>, <code>nn_method</code>, <code>n_threads</code>, <code>verbose</code>,
 <code>min_search_k</code> or <code>obs</code>. Other arguments must be accepted by the selected
-backend. Supplied graphs ignore them.</p>
+method. Supplied graphs bypass the search.</p>
     </div>
     <div class="section level2">
     <h2 id="scaling">Scaling<a class="anchor" aria-label="anchor" href="#scaling"></a></h2>
@@ -228,11 +232,9 @@ equivalent distances. This information is not actually used by the
 preservation function but is included in the output of the nearest neighbor
 calculation. So if you provide your own nearest neighbor data, this matrix
 does not need to be present.</p></li>
-</ul><p>Supplied graphs use the first <code>k</code> retained indices exactly as ordered, so tie
-handling comes from the graph provider or caller. Internally calculated
-graphs request one extra candidate to allow for the observation itself.
-Even a brute-force search can split a tie at the neighborhood boundary
-if the computed distances differ through rounding.</p>
+</ul><p>Supplied graphs use the first <code>k</code> retained indices exactly as ordered.
+Quadra excludes each observation by index. Other observations at the
+same coordinates remain eligible.</p>
     </div>
     <div class="section level2">
     <h2 id="cosine-and-correlation-distances">Cosine and correlation distances<a class="anchor" aria-label="anchor" href="#cosine-and-correlation-distances"></a></h2>
@@ -279,15 +281,15 @@ functions.</p></div>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">345</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">4000</span><span class="op">)</span>, <span class="fl">2000</span>, <span class="fl">2</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">451</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">nn_preservation</span><span class="op">(</span><span class="va">x</span>, <span class="va">x</span>, k <span class="op">=</span> <span class="fl">1</span>, min_search_k <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">nn_preservation</span><span class="op">(</span><span class="va">x</span>, <span class="va">x</span>, k <span class="op">=</span> <span class="fl">1</span>, nn_method_in <span class="op">=</span> <span class="st">"nnd"</span>, min_search_k <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>  nnp1 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> 0.004 </span>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">451</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">nn_preservation</span><span class="op">(</span><span class="va">x</span>, <span class="va">x</span>, k <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></span>
+<span class="r-in"><span><span class="fu">nn_preservation</span><span class="op">(</span><span class="va">x</span>, <span class="va">x</span>, k <span class="op">=</span> <span class="fl">1</span>, nn_method_in <span class="op">=</span> <span class="st">"nnd"</span><span class="op">)</span></span></span>
 <span class="r-out co"><span class="r-pr">#&gt;</span> nnp1 </span>
 <span class="r-out co"><span class="r-pr">#&gt;</span>    1 </span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># For Iris, brute force is inexpensive in both spaces.</span></span></span>
+<span class="r-in"><span><span class="co"># Use brute force for the four Iris measurements and auto for the map.</span></span></span>
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">nn_preservation</span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="va">iris</span><span class="op">[</span>, <span class="op">-</span><span class="fl">5</span><span class="op">]</span>, <span class="va">iris_pca</span>, k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">15</span>, <span class="fl">30</span><span class="op">)</span>, nn_method_in <span class="op">=</span> <span class="st">"brute"</span>,</span></span>
 <span class="r-in"><span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span></span>

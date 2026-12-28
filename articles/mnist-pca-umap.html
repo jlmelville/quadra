@@ -197,8 +197,11 @@ and Melville. <a href="https://arxiv.org/abs/1802.03426" class="external-link">U
 </h2>
 <p>Use all 5,000 images. Reuse the pixel neighbor graph, pair sample,
 and triplet sample across both embeddings. Look at several neighborhood
-sizes, including UMAP’s fitting scale of 15. For neighbor overlap I
-count the fraction retained, as in <a href="https://doi.org/10.1198/jasa.2009.0111" class="external-link">Chen and Buja</a>. The
+sizes, including UMAP’s fitting scale of 15. The results below use
+NN-descent for the pixels and brute force for the two maps. With
+<code>nn_method_out = "auto"</code>, Quadra can now use rnndescent’s
+<code>kdtree_knn()</code> for the maps when it’s available. For neighbor
+overlap I count the fraction retained, as in <a href="https://doi.org/10.1198/jasa.2009.0111" class="external-link">Chen and Buja</a>. The
 sampled Spearman comparison draws on <a href="https://github.com/jlmelville/drnb" class="external-link">drnb</a>. <a href="https://jmlr.org/papers/v22/20-1061.html" class="external-link">Wang and colleagues</a>
 use triplet accuracy to evaluate distance ordering in embeddings.</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
@@ -207,11 +210,20 @@ use triplet accuracy to evaluate distance ordering in embeddings.</p>
 <span><span class="va">triplets</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/sample_triplets.html">sample_triplets</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span>, <span class="fl">5</span><span class="op">)</span></span>
 <span><span class="va">k</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">5</span>, <span class="fl">15</span>, <span class="fl">50</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">416</span><span class="op">)</span></span>
-<span><span class="va">pca_nn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nn_preservation.html">nn_preservation</a></span><span class="op">(</span><span class="va">x</span>, <span class="va">pca</span>, k <span class="op">=</span> <span class="va">k</span>, n_threads <span class="op">=</span> <span class="fl">1</span>, ret_extra <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="va">pca_nn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nn_preservation.html">nn_preservation</a></span><span class="op">(</span></span>
+<span>  <span class="va">x</span>,</span>
+<span>  <span class="va">pca</span>,</span>
+<span>  k <span class="op">=</span> <span class="va">k</span>,</span>
+<span>  nn_method_in <span class="op">=</span> <span class="st">"nnd"</span>,</span>
+<span>  nn_method_out <span class="op">=</span> <span class="st">"brute"</span>,</span>
+<span>  n_threads <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
 <span><span class="va">umap_nn</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/nn_preservation.html">nn_preservation</a></span><span class="op">(</span></span>
 <span>  <span class="va">pca_nn</span><span class="op">$</span><span class="va">nn_in</span>,</span>
 <span>  <span class="va">umap</span>,</span>
 <span>  k <span class="op">=</span> <span class="va">k</span>,</span>
+<span>  nn_method_out <span class="op">=</span> <span class="st">"brute"</span>,</span>
 <span>  n_threads <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>
 <span><span class="op">)</span></span>
@@ -288,7 +300,7 @@ summary</a>.</p>
 <span><span class="op">)</span></span></code></pre></div>
 <p>How much difference does it make that I asked for 50 neighbors and
 kept the first 15? I’ll repeat the search with just 15. By default
-Quadra gives the search at least 30 neighbors to work with, so I’ll set
+Quadra gives NN-descent at least 30 neighbors to work with, so I’ll set
 <code>min_search_k = 15</code> for the narrower search. Keep the
 embedding graphs fixed and compare both lists with the exact pixel
 neighbors.</p>
@@ -298,6 +310,7 @@ neighbors.</p>
 <span>  <span class="va">x</span>,</span>
 <span>  <span class="va">pca_nn</span><span class="op">$</span><span class="va">nn_out</span>,</span>
 <span>  k <span class="op">=</span> <span class="va">spot_k</span>,</span>
+<span>  nn_method_in <span class="op">=</span> <span class="st">"nnd"</span>,</span>
 <span>  min_search_k <span class="op">=</span> <span class="va">spot_k</span>,</span>
 <span>  n_threads <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  ret_extra <span class="op">=</span> <span class="cn">TRUE</span></span>

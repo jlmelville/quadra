@@ -55,6 +55,13 @@ from the other 149 flowers would give an expected score of about 0.034.
 Widen the neighborhood to 15 flowers and the fraction retained rises to
 about 0.80.
 
+The development version chooses a neighbor search separately for the
+input and the map. With an rnndescent version that provides
+`kdtree_knn()`, the default `"auto"` uses an exact k-d tree for dense 2D
+or 3D Euclidean data, including squared Euclidean distances. Otherwise
+it uses neighbor descent for the input and brute force for the map. Here
+we request brute force for the four original measurements.
+
 ## Compare two maps
 
 Does scaling each column to unit variance before PCA help? Keep the

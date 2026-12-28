@@ -78,8 +78,15 @@ continuity for rank-sensitive penalties, local radius correlation for
 relative neighborhood scale, mutual-neighbor correlation for reciprocal
 graph structure, and RNX to inspect agreement over multiple neighborhood
 sizes.</p>
-<p>The examples use exact brute-force neighbors so their results are
-deterministic on this small dataset.</p>
+<p>The Iris examples use brute force for both searches. On larger
+datasets you can usually leave <code>nn_method_in</code> and
+<code>nn_method_out</code> at <code>"auto"</code>.</p>
+<p>Quadra chooses separately for the input and the map. For dense 2D or
+3D data with Euclidean or squared Euclidean distances, it uses an exact
+k-d tree if rnndescent provides <code>kdtree_knn()</code>. Otherwise it
+uses approximate neighbor descent for the input and brute force for the
+map. For example, with the tree available, comparing a 3D point cloud
+with a 2D projection uses exact neighbors in both spaces.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jlmelville.github.io/quadra/">quadra</a></span><span class="op">)</span></span>
 <span></span>
@@ -139,11 +146,14 @@ neighbor, giving a perfect score of one:</p>
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/range.html" class="external-link">range</a></span><span class="op">(</span><span class="va">collapse_dout</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/row.html" class="external-link">row</a></span><span class="op">(</span><span class="va">collapse_dout</span><span class="op">)</span> <span class="op">!=</span> <span class="fu"><a href="https://rdrr.io/r/base/col.html" class="external-link">col</a></span><span class="op">(</span><span class="va">collapse_dout</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 0 0</span></span></code></pre>
 <p>Graph-based functions such as <code><a href="../reference/nn_preservation.html">nn_preservation()</a></code> select
-exactly <code>k</code> neighbors, but tied selections can still reflect
-arbitrary ordering. Supplied neighbor graphs use their given order;
-exact-rank metrics break distance ties by column order. For collapsed or
-nearly collapsed embeddings, inspect raw output distances or coordinate
-spread alongside neighborhood scores. The <a href="global-preservation.html#check-output-scale-alongside-scores">global
+exactly <code>k</code> neighbors. On a square grid, for example, an
+interior point has four equally close neighbors. At <code>k = 1</code>,
+two searches can pick different points even when you compare the grid
+with itself. The k-d tree breaks ties by observation index, so using it
+in both spaces gives a score of 1 for identical coordinates. Supplied
+graphs use their given order. For collapsed or nearly collapsed
+embeddings, inspect raw output distances or coordinate spread alongside
+neighborhood scores. The <a href="global-preservation.html#check-output-scale-alongside-scores">global
 preservation guide</a> shows how detailed pair results expose raw
 distances even when the metric independently rescales input and output
 distances.</p>
@@ -611,13 +621,13 @@ comparison</a> for an example with real data.</p>
 <div class="section level2">
 <h2 id="using-existing-neighbor-graphs">Using Existing Neighbor Graphs<a class="anchor" aria-label="anchor" href="#using-existing-neighbor-graphs"></a>
 </h2>
-<p>If you ask for the nearest neighbor of each point, how wide should
-the search graph be? With just one neighbor, the approximate search has
-very few links to follow. Even
-<code>nn_preservation(x, x, k = 1, min_search_k = 1)</code> can score
-close to zero. By default Quadra asks for at least 30 neighbors when it
-can, plus one to allow for the point itself. The score still uses just
-the first neighbor.</p>
+<p>With NN-descent, a search graph with just one neighbor per point
+gives the search very few links to follow. Even
+<code>nn_preservation(x, x, k = 1, nn_method_in = "nnd", min_search_k = 1)</code>
+can score close to zero. By default Quadra asks NN-descent for at least
+30 neighbors when it can, plus one to allow for the point itself. The
+score still uses just the first neighbor. Exact searches ignore
+<code>min_search_k</code>.</p>
 <p>To choose a width, compare the approximate input graph with brute
 force on a sample of queries, keeping the full candidate pool, distance
 metric and tie rule fixed. <a href="mnist-pca-umap.html#spot-check-the-pixel-neighbor-search">Here’s

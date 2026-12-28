@@ -88,6 +88,7 @@
 <span>  nn_method_in <span class="op">=</span> <span class="st">"brute"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>Here <code>nnp5</code> is 0.64. On average, the PCA plot keeps just over three of each flower’s five nearest neighbors. Five neighbors chosen at random from the other 149 flowers would give an expected score of about 0.034. Widen the neighborhood to 15 flowers and the fraction retained rises to about 0.80.</p>
+<p>The development version chooses a neighbor search separately for the input and the map. With an rnndescent version that provides <code>kdtree_knn()</code>, the default <code>"auto"</code> uses an exact k-d tree for dense 2D or 3D Euclidean data, including squared Euclidean distances. Otherwise it uses neighbor descent for the input and brute force for the map. Here we request brute force for the four original measurements.</p>
 </div>
 <div class="section level2">
 <h2 id="compare-two-maps">Compare two maps<a class="anchor" aria-label="anchor" href="#compare-two-maps"></a>

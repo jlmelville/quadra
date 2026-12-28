@@ -15,9 +15,9 @@ local_radius_correlation(
   statistic = c("radius", "mean"),
   method = c("spearman", "pearson"),
   log = FALSE,
-  nn_method_in = "nnd",
+  nn_method_in = "auto",
   metric_in = "euclidean",
-  nn_method_out = "brute",
+  nn_method_out = "auto",
   metric_out = "euclidean",
   is_transposed = FALSE,
   n_threads = 0,
@@ -70,9 +70,9 @@ local_radius_correlation(
 
 - nn_method_in:
 
-  the nearest neighbor method to calculate the neighbors of `Xin`. Can
-  be one of `"brute"` (brute force calculation) or `"nnd"`, the nearest
-  neighbor descent method of Dong and co-workers (2011).
+  Neighbor search for `Xin`. Use `"auto"` (the default), `"brute"` for
+  brute force or `"nnd"` for approximate neighbor descent. See 'Choosing
+  a neighbor search'.
 
 - metric_in:
 
@@ -85,8 +85,8 @@ local_radius_correlation(
 
 - nn_method_out:
 
-  the nearest neighbor method to calculate the neighbors of `Xout`. See
-  `nn_method_in` for details.
+  Neighbor search for `Xout`. The choices are `"auto"` (the default),
+  `"brute"` and `"nnd"`. See 'Choosing a neighbor search'.
 
 - metric_out:
 
@@ -94,12 +94,8 @@ local_radius_correlation(
 
 - is_transposed:
 
-  if `TRUE` then `Xin` and `Xout` are assumed to have been passed in
-  transposed format, i.e. with one observation per column. Otherwise,
-  `Xin` and `Xout` will be transposed. For large datasets, transposing
-  can be slow, so if this function will be called multiple times with
-  the same input data, it is more efficient to transpose the input data
-  once outside of this function and set `is_transposed = TRUE`.
+  Set to `TRUE` if observations are in columns. Supplied graphs always
+  have one row per observation.
 
 - n_threads:
 
@@ -116,22 +112,21 @@ local_radius_correlation(
 
 - nn_args_in:
 
-  named list of extra arguments for the selected nearest-neighbor method
-  for `Xin`. See Details for naming and routing rules.
+  Named list of extra search arguments for `Xin`. See 'Choosing a
+  neighbor search'.
 
 - nn_args_out:
 
-  named list of extra arguments accepted by the selected
-  nearest-neighbor method for `Xout`, with the same naming and ownership
-  rules as `nn_args_in`.
+  Named list of extra search arguments for `Xout`. See 'Choosing a
+  neighbor search'.
 
 - min_search_k:
 
   Minimum number of neighbors to request for an approximate search,
   before adding one for self. The search uses the larger of this value
   and `max(k)`, up to the number of other rows. Set to `1` to let `k`
-  alone determine the width. Brute force, supplied graphs and searches
-  initialized with a graph ignore this setting.
+  alone determine the width. Exact searches, supplied graphs and
+  searches initialized with a graph ignore this setting.
 
 ## Value
 
@@ -158,7 +153,7 @@ complements
 [`nn_preservation()`](https://jlmelville.github.io/quadra/reference/nn_preservation.md),
 which measures whether neighbor identities are preserved.
 
-To use the defaults from quadra 0.5.0 and earlier with coordinates, set
+To use the default distances from quadra 0.5.0 with coordinates, set
 `metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`. Squaring
 can change Pearson correlation and the ranking of mean distances. It
 preserves the ranks of individual radii when neighbors and ties stay the
@@ -197,6 +192,33 @@ from supplied graphs with a warning.
 
 Nonnumeric data-frame columns are ignored. Supported sparse matrices are
 passed to `rnndescent` without densification.
+
+## Choosing a neighbor search
+
+With `"auto"`, Quadra chooses a search separately for `Xin` and `Xout`.
+For dense data with two or three features and Euclidean or squared
+Euclidean distances, it uses the exact k-d tree if the installed
+rnndescent exports `kdtree_knn()`. Otherwise it uses approximate
+neighbor descent for `Xin` and brute force for `Xout`.
+
+The tree uses one thread, works in double precision and draws no random
+numbers. It orders neighbors by Euclidean distance, breaking ties by
+observation index, then squares the returned distances if requested. The
+other searches use single precision and can select different neighbors
+near a tie. To use the previous search methods, set
+`nn_method_in = "nnd"` and `nn_method_out = "brute"`.
+
+With `"auto"`, a nonempty `nn_args_in` selects
+[`rnndescent::nnd_knn()`](https://jlmelville.github.io/rnndescent/reference/nnd_knn.html)
+for the input and a nonempty `nn_args_out` selects
+[`rnndescent::brute_force_knn()`](https://jlmelville.github.io/rnndescent/reference/brute_force_knn.html)
+for the output. For example, `nn_args_in = list(n_iters = 5)` only
+affects the input search.
+
+Each `nn_args_*` value must have unique, nonempty, nonmissing names and
+cannot contain `X`, `data`, `k`, `metric`, `nn_method`, `n_threads`,
+`verbose`, `min_search_k` or `obs`. Other arguments must be accepted by
+the selected method. Supplied graphs bypass the search.
 
 ## Scaling
 
