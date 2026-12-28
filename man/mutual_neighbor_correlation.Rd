@@ -9,9 +9,9 @@ mutual_neighbor_correlation(
   Xout,
   k = 15,
   method = c("pearson", "spearman"),
-  nn_method_in = "nnd",
+  nn_method_in = "auto",
   metric_in = "sqeuclidean",
-  nn_method_out = "brute",
+  nn_method_out = "auto",
   metric_out = "sqeuclidean",
   is_transposed = FALSE,
   n_threads = 0,
@@ -41,9 +41,9 @@ separately.}
 
 \item{method}{correlation method, either \code{"pearson"} or \code{"spearman"}.}
 
-\item{nn_method_in}{the nearest neighbor method to calculate the neighbors of
-\code{Xin}. Can be one of \code{"brute"} (brute force calculation) or \code{"nnd"}, the
-nearest neighbor descent method of Dong and co-workers (2011).}
+\item{nn_method_in}{Neighbor search for \code{Xin}. Use \code{"auto"} (the default),
+\code{"brute"} for brute force or \code{"nnd"} for approximate neighbor descent.
+See 'Choosing a neighbor search'.}
 
 \item{metric_in}{the distance calculation to apply to \code{Xin}. One of
 \code{"euclidean"}, \code{"sqeuclidean"} (squared Euclidean), \code{"cosine"}, \code{"manhattan"},
@@ -51,18 +51,14 @@ nearest neighbor descent method of Dong and co-workers (2011).}
 and squared Euclidean have the same exact neighbor ordering, but an
 approximate search can still differ because of approximation or ties.}
 
-\item{nn_method_out}{the nearest neighbor method to calculate the neighbors
-of \code{Xout}. See \code{nn_method_in} for details.}
+\item{nn_method_out}{Neighbor search for \code{Xout}. The choices are \code{"auto"}
+(the default), \code{"brute"} and \code{"nnd"}. See 'Choosing a neighbor search'.}
 
 \item{metric_out}{the distance metric to apply to \code{Xout}. See \code{metric_in} for
 details.}
 
-\item{is_transposed}{if \code{TRUE} then \code{Xin} and \code{Xout} are assumed to have been
-passed in transposed format, i.e. with one observation per column.
-Otherwise, \code{Xin} and \code{Xout} will be transposed. For large datasets,
-transposing can be slow, so if this function will be called multiple times
-with the same input data, it is more efficient to transpose the input data
-once outside of this function and set \code{is_transposed = TRUE}.}
+\item{is_transposed}{Set to \code{TRUE} if observations are in columns.
+Supplied graphs always have one row per observation.}
 
 \item{n_threads}{the maximum number of threads to use. \code{0} or \code{1} runs
 serially.}
@@ -73,18 +69,17 @@ console.}
 \item{ret_extra}{if \code{TRUE}, additionally return the nearest neighbor graphs
 for \code{Xin} and \code{Xout}.}
 
-\item{nn_args_in}{named list of extra arguments for the selected
-nearest-neighbor method for \code{Xin}. See Details for naming and routing rules.}
+\item{nn_args_in}{Named list of extra search arguments for \code{Xin}.
+See 'Choosing a neighbor search'.}
 
-\item{nn_args_out}{named list of extra arguments accepted by the selected
-nearest-neighbor method for \code{Xout}, with the same naming and ownership rules
-as \code{nn_args_in}.}
+\item{nn_args_out}{Named list of extra search arguments for \code{Xout}.
+See 'Choosing a neighbor search'.}
 
 \item{min_search_k}{Minimum number of neighbors to request for an
 approximate search, before adding one for self. The search uses the
 larger of this value and \code{max(k)}, up to the number of other rows.
-Set to \code{1} to let \code{k} alone determine the width. Brute force, supplied
-graphs and searches initialized with a graph ignore this setting.}
+Set to \code{1} to let \code{k} alone determine the width. Exact searches,
+supplied graphs and searches initialized with a graph ignore this setting.}
 }
 \value{
 A named numeric vector of mutual neighbor correlations, one value for
@@ -129,6 +124,32 @@ approximation.
 If either mutual-neighbor count vector is constant, the correlation is
 undefined and the corresponding result is \code{NA_real_}.
 }
+\section{Choosing a neighbor search}{
+
+With \code{"auto"}, Quadra chooses a search separately for \code{Xin} and \code{Xout}.
+For dense data with two or three features and Euclidean or squared
+Euclidean distances, it uses the exact k-d tree if the installed
+rnndescent exports \code{kdtree_knn()}. Otherwise it uses approximate
+neighbor descent for \code{Xin} and brute force for \code{Xout}.
+
+The tree uses one thread, works in double precision and draws no
+random numbers. It orders neighbors by Euclidean distance, breaking ties
+by observation index, then squares the returned distances if requested.
+The other searches use single precision and can select different
+neighbors near a tie. To use the previous search methods, set
+\code{nn_method_in = "nnd"} and \code{nn_method_out = "brute"}.
+
+With \code{"auto"}, a nonempty \code{nn_args_in} selects \code{\link[rnndescent:nnd_knn]{rnndescent::nnd_knn()}}
+for the input and a nonempty \code{nn_args_out} selects
+\code{\link[rnndescent:brute_force_knn]{rnndescent::brute_force_knn()}} for the output. For example,
+\code{nn_args_in = list(n_iters = 5)} only affects the input search.
+
+Each \verb{nn_args_*} value must have unique, nonempty, nonmissing names and cannot
+contain \code{X}, \code{data}, \code{k}, \code{metric}, \code{nn_method}, \code{n_threads}, \code{verbose},
+\code{min_search_k} or \code{obs}. Other arguments must be accepted by the selected
+method. Supplied graphs bypass the search.
+}
+
 \section{Scaling}{
 
 Brute force compares all pairs. Approximate search works with a graph

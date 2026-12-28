@@ -4,20 +4,29 @@
 #' are still among its `k` nearest neighbors in the embedding? The score
 #' averages this fraction over observations.
 #'
-#' By default, Quadra uses approximate nearest neighbor descent for `Xin`
-#' and brute force for `Xout`. If the input search misses a neighbor, even
-#' comparing the same coordinates with themselves can give a score below
-#' one. For small datasets, use `nn_method_in = "brute"`.
+#' @section Choosing a neighbor search:
+#' With `"auto"`, Quadra chooses a search separately for `Xin` and `Xout`.
+#' For dense data with two or three features and Euclidean or squared
+#' Euclidean distances, it uses the exact k-d tree if the installed
+#' rnndescent exports `kdtree_knn()`. Otherwise it uses approximate
+#' neighbor descent for `Xin` and brute force for `Xout`.
 #'
-#' For finer control of the nearest neighbor calculations, you can pass extra
-#' arguments to those functions via the `nn_args_in` and `nn_args_out` lists.
-#' See the documentation for the [rnndescent::brute_force_knn()] and
-#' [rnndescent::nnd_knn()] functions for more details.
+#' The tree uses one thread, works in double precision and draws no
+#' random numbers. It orders neighbors by Euclidean distance, breaking ties
+#' by observation index, then squares the returned distances if requested.
+#' The other searches use single precision and can select different
+#' neighbors near a tie. To use the previous search methods, set
+#' `nn_method_in = "nnd"` and `nn_method_out = "brute"`.
+#'
+#' With `"auto"`, a nonempty `nn_args_in` selects [rnndescent::nnd_knn()]
+#' for the input and a nonempty `nn_args_out` selects
+#' [rnndescent::brute_force_knn()] for the output. For example,
+#' `nn_args_in = list(n_iters = 5)` only affects the input search.
 #'
 #' Each `nn_args_*` value must have unique, nonempty, nonmissing names and cannot
 #' contain `X`, `data`, `k`, `metric`, `nn_method`, `n_threads`, `verbose`,
 #' `min_search_k` or `obs`. Other arguments must be accepted by the selected
-#' backend. Supplied graphs ignore them.
+#' method. Supplied graphs bypass the search.
 #'
 #' @section Scaling:
 #' Brute force compares all pairs. Approximate search works with a graph
@@ -49,11 +58,9 @@
 #' calculation. So if you provide your own nearest neighbor data, this matrix
 #' does not need to be present.
 #'
-#' Supplied graphs use the first `k` retained indices exactly as ordered, so tie
-#' handling comes from the graph provider or caller. Internally calculated
-#' graphs request one extra candidate to allow for the observation itself.
-#' Even a brute-force search can split a tie at the neighborhood boundary
-#' if the computed distances differ through rounding.
+#' Supplied graphs use the first `k` retained indices exactly as ordered.
+#' Quadra excludes each observation by index. Other observations at the
+#' same coordinates remain eligible.
 #'
 #' @section Cosine and correlation distances:
 #' For a nonzero row `x`, the cosine distance from `x` to `2 * x` is zero.
@@ -84,37 +91,32 @@
 #' @param min_search_k Minimum number of neighbors to request for an
 #'   approximate search, before adding one for self. The search uses the
 #'   larger of this value and `max(k)`, up to the number of other rows.
-#'   Set to `1` to let `k` alone determine the width. Brute force, supplied
-#'   graphs and searches initialized with a graph ignore this setting.
-#' @param nn_method_in the nearest neighbor method to calculate the neighbors of
-#'   `Xin`. Can be one of `"brute"` (brute force calculation) or `"nnd"`, the
-#'   nearest neighbor descent method of Dong and co-workers (2011).
+#'   Set to `1` to let `k` alone determine the width. Exact searches,
+#'   supplied graphs and searches initialized with a graph ignore this setting.
+#' @param nn_method_in Neighbor search for `Xin`. Use `"auto"` (the default),
+#'   `"brute"` for brute force or `"nnd"` for approximate neighbor descent.
+#'   See 'Choosing a neighbor search'.
 #' @param metric_in the distance calculation to apply to `Xin`. One of
 #'   `"euclidean"`, `"sqeuclidean"` (squared Euclidean), `"cosine"`, `"manhattan"`,
 #'   `"correlation"` (1 minus the Pearson correlation), or `"hamming"`. Euclidean
 #'   and squared Euclidean have the same exact neighbor ordering, but an
 #'   approximate search can still differ because of approximation or ties.
-#' @param nn_method_out the nearest neighbor method to calculate the neighbors
-#'   of `Xout`. See `nn_method_in` for details.
+#' @param nn_method_out Neighbor search for `Xout`. The choices are `"auto"`
+#'   (the default), `"brute"` and `"nnd"`. See 'Choosing a neighbor search'.
 #' @param metric_out the distance metric to apply to `Xout`. See `metric_in` for
 #'   details.
-#' @param is_transposed if `TRUE` then `Xin` and `Xout` are assumed to have been
-#'   passed in transposed format, i.e. with one observation per column.
-#'   Otherwise, `Xin` and `Xout` will be transposed. For large datasets,
-#'   transposing can be slow, so if this function will be called multiple times
-#'   with the same input data, it is more efficient to transpose the input data
-#'   once outside of this function and set `is_transposed = TRUE`.
+#' @param is_transposed Set to `TRUE` if observations are in columns.
+#'   Supplied graphs always have one row per observation.
 #' @param n_threads the maximum number of threads to use. `0` or `1` runs
 #'   serially.
 #' @param verbose if `TRUE`, log information about the calculation to the
 #'   console.
 #' @param ret_extra if `TRUE`, additionally return the nearest neighbor graphs
 #'   for `Xin` and `Xout`.
-#' @param nn_args_in named list of extra arguments for the selected
-#'   nearest-neighbor method for `Xin`. See Details for naming and routing rules.
-#' @param nn_args_out named list of extra arguments accepted by the selected
-#'   nearest-neighbor method for `Xout`, with the same naming and ownership rules
-#'   as `nn_args_in`.
+#' @param nn_args_in Named list of extra search arguments for `Xin`.
+#'   See 'Choosing a neighbor search'.
+#' @param nn_args_out Named list of extra search arguments for `Xout`.
+#'   See 'Choosing a neighbor search'.
 #' @return the mean value of the intersection of the neighborhoods per
 #'   observation scaled between `0` (no neighbors in common) to `1` (all
 #'   neighbors in common). For unrelated output neighborhoods, the expected
@@ -152,11 +154,11 @@
 #' set.seed(345)
 #' x <- matrix(rnorm(4000), 2000, 2)
 #' set.seed(451)
-#' nn_preservation(x, x, k = 1, min_search_k = 1)
+#' nn_preservation(x, x, k = 1, nn_method_in = "nnd", min_search_k = 1)
 #' set.seed(451)
-#' nn_preservation(x, x, k = 1)
+#' nn_preservation(x, x, k = 1, nn_method_in = "nnd")
 #'
-#' # For Iris, brute force is inexpensive in both spaces.
+#' # Use brute force for the four Iris measurements and auto for the map.
 #' res <- nn_preservation(
 #'   iris[, -5], iris_pca, k = c(15, 30), nn_method_in = "brute",
 #'   ret_extra = TRUE
@@ -168,9 +170,9 @@ nn_preservation <- function(
   Xin,
   Xout,
   k = 15,
-  nn_method_in = "nnd",
+  nn_method_in = "auto",
   metric_in = "sqeuclidean",
-  nn_method_out = "brute",
+  nn_method_out = "auto",
   metric_out = "sqeuclidean",
   is_transposed = FALSE,
   n_threads = 0,
@@ -241,7 +243,7 @@ nn_preservation <- function(
 #' [nn_preservation()], which measures whether neighbor identities are
 #' preserved.
 #'
-#' To use the defaults from quadra 0.5.0 and earlier with coordinates, set
+#' To use the default distances from quadra 0.5.0 with coordinates, set
 #' `metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`. Squaring can
 #' change Pearson correlation and the ranking of mean distances. It preserves
 #' the ranks of individual radii when neighbors and ties stay the same.
@@ -290,6 +292,7 @@ nn_preservation <- function(
 #' @param log if `TRUE`, log the radii or mean distances before calculating
 #'   the correlation.
 #' @inheritSection nn_preservation Raw Input Handling
+#' @inheritSection nn_preservation Choosing a neighbor search
 #' @inheritSection nn_preservation Scaling
 #' @inheritSection nn_preservation Cosine and correlation distances
 #' @inheritParams nn_preservation
@@ -336,9 +339,9 @@ local_radius_correlation <- function(
   statistic = c("radius", "mean"),
   method = c("spearman", "pearson"),
   log = FALSE,
-  nn_method_in = "nnd",
+  nn_method_in = "auto",
   metric_in = "euclidean",
-  nn_method_out = "brute",
+  nn_method_out = "auto",
   metric_out = "euclidean",
   is_transposed = FALSE,
   n_threads = 0,
@@ -441,6 +444,7 @@ local_radius_correlation <- function(
 #'   which case the mutual neighbor correlation is calculated for each value
 #'   separately.
 #' @param method correlation method, either `"pearson"` or `"spearman"`.
+#' @inheritSection nn_preservation Choosing a neighbor search
 #' @inheritSection nn_preservation Scaling
 #' @inheritSection nn_preservation Cosine and correlation distances
 #' @inheritParams nn_preservation
@@ -485,9 +489,9 @@ mutual_neighbor_correlation <- function(
   Xout,
   k = 15,
   method = c("pearson", "spearman"),
-  nn_method_in = "nnd",
+  nn_method_in = "auto",
   metric_in = "sqeuclidean",
-  nn_method_out = "brute",
+  nn_method_out = "auto",
   metric_out = "sqeuclidean",
   is_transposed = FALSE,
   n_threads = 0,
@@ -624,24 +628,62 @@ validate_nn_backend_args <- function(nn_args, nn_method, name) {
   invisible(nn_args)
 }
 
+prepare_nn_search <- function(x, method, args, fallback, name) {
+  if (is.list(x) && !is.data.frame(x)) {
+    return(NULL)
+  }
+  auto <- identical(unname(method), "auto")
+  if (auto) {
+    method <- fallback
+  }
+  # Validate both sides before searching. Backend options select the
+  # previous default on that side, so none are lost to the tree.
+  validate_nn_backend_args(args, method, name)
+  list(method = method, try_kdtree = auto && !length(args))
+}
+
 compute_nn_graph <-
   function(
     X,
-    k = 15,
-    nn_method = "brute",
-    metric = "sqeuclidean",
-    n_threads = 0,
-    verbose = FALSE,
-    obs = "R",
-    nn_args = list()
+    k,
+    nn_method,
+    metric,
+    n_threads,
+    verbose,
+    obs,
+    nn_args,
+    min_search_k,
+    try_kdtree
   ) {
+    n_obs <- if (obs == "C") ncol(X) else nrow(X)
+    n_features <- if (obs == "C") nrow(X) else ncol(X)
+    check_k_for_n_obs(k, n_obs)
+    if (
+      try_kdtree &&
+        is.matrix(X) &&
+        n_features %in% 2:3 &&
+        metric %in% c("euclidean", "sqeuclidean") &&
+        "kdtree_knn" %in% getNamespaceExports("rnndescent")
+    ) {
+      kdtree_knn <- getExportedValue("rnndescent", "kdtree_knn")
+      graph <- kdtree_knn(X, k, exclude_self = TRUE, obs = obs)
+      if (metric == "sqeuclidean") {
+        graph$dist <- graph$dist^2
+      }
+      return(graph)
+    }
+
+    init <- nn_args[["init"]]
+    if (nn_method == "nnd" && (is.null(init) || is.character(init))) {
+      k <- min(n_obs - 1L, max(k, min_search_k))
+    }
     nnfun <- get_nn_provider(nn_method)
     do.call(
       nnfun,
       c(
         list(
           data = X,
-          k = k,
+          k = k + 1L,
           metric = metric,
           n_threads = n_threads,
           verbose = verbose,
@@ -673,19 +715,21 @@ resolve_nn_pair <- function(
   min_search_k <- validate_positive_integer(min_search_k, "min_search_k")
   nn_args_in <- validate_nn_args(nn_args_in, "nn_args_in")
   nn_args_out <- validate_nn_args(nn_args_out, "nn_args_out")
-  if (!is.list(Xin) || is.data.frame(Xin)) {
-    validate_nn_backend_args(nn_args_in, nn_method_in, "nn_args_in")
-  }
-  if (!is.list(Xout) || is.data.frame(Xout)) {
-    validate_nn_backend_args(nn_args_out, nn_method_out, "nn_args_out")
-  }
+  input <- prepare_nn_search(Xin, nn_method_in, nn_args_in, "nnd", "nn_args_in")
+  output <- prepare_nn_search(
+    Xout,
+    nn_method_out,
+    nn_args_out,
+    "brute",
+    "nn_args_out"
+  )
 
-  resolve <- function(x, method, metric, args, name) {
+  resolve <- function(x, search, metric, args, name) {
     report_progress("Getting neighbor graph for ", name, verbose = verbose)
     resolve_nn_graph(
       x,
       k,
-      method,
+      search$method,
       metric,
       is_transposed,
       n_threads,
@@ -693,11 +737,12 @@ resolve_nn_pair <- function(
       args,
       min_search_k,
       name,
-      require_dist
+      require_dist,
+      try_kdtree = search$try_kdtree
     )
   }
-  nn_in <- resolve(Xin, nn_method_in, metric_in, nn_args_in, "Xin")
-  nn_out <- resolve(Xout, nn_method_out, metric_out, nn_args_out, "Xout")
+  nn_in <- resolve(Xin, input, metric_in, nn_args_in, "Xin")
+  nn_out <- resolve(Xout, output, metric_out, nn_args_out, "Xout")
   if (nrow(nn_in$idx) != nrow(nn_out$idx)) {
     stop(
       "Xin and Xout neighbor graphs must have the same number of rows",
@@ -719,7 +764,8 @@ resolve_nn_graph <-
     nn_args,
     min_search_k,
     name = "Nearest-neighbor graph",
-    require_dist = FALSE
+    require_dist = FALSE,
+    try_kdtree = FALSE
   ) {
     if (is.list(X) && !is.data.frame(X)) {
       prepare_supplied_nn_graph(
@@ -731,22 +777,17 @@ resolve_nn_graph <-
       )
     } else {
       X <- prepare_input_matrix(X, name = name, allow_sparse = TRUE)
-      n_obs <- if (is_transposed) ncol(X) else nrow(X)
-      check_k_for_n_obs(k, n_obs)
-      width <- k
-      init <- nn_args[["init"]]
-      if (nn_method == "nnd" && (is.null(init) || is.character(init))) {
-        width <- min(n_obs - 1L, max(k, min_search_k))
-      }
       nn_graph <- compute_nn_graph(
         X = X,
-        k = width + 1L,
+        k = k,
         nn_method = nn_method,
         metric = metric,
         n_threads = n_threads,
         verbose = verbose,
         obs = if (is_transposed) "C" else "R",
-        nn_args = nn_args
+        nn_args = nn_args,
+        min_search_k = min_search_k,
+        try_kdtree = try_kdtree
       )
       if (metric %in% c("correlation", "cosine")) {
         nn_graph <- fix_angular_graph(nn_graph, X, is_transposed)

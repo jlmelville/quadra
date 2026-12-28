@@ -198,7 +198,7 @@ test_that("sparse raw inputs remain sparse through graph preparation", {
 })
 
 test_that("sparse raw inputs support graph-search routes", {
-  for (nn_method in c("brute", "nnd")) {
+  for (nn_method in c("auto", "brute", "nnd")) {
     set.seed(20260810)
     result <- nn_preservation(
       sparse_m,
@@ -1059,9 +1059,15 @@ test_that("search width is independent of smaller scoring cutoffs", {
   set.seed(345)
   x <- matrix(rnorm(1000), 500, 2)
   set.seed(451)
-  wide <- nn_preservation(x, x, k = c(1, 30), ret_extra = TRUE)
+  wide <- nn_preservation(
+    x,
+    x,
+    k = c(1, 30),
+    nn_method_in = "nnd",
+    ret_extra = TRUE
+  )
   set.seed(451)
-  narrow <- nn_preservation(x, x, k = 1, ret_extra = TRUE)
+  narrow <- nn_preservation(x, x, k = 1, nn_method_in = "nnd", ret_extra = TRUE)
   expect_identical(narrow$nnp, wide$nnp[1])
   expect_identical(narrow$nn_in$idx, wide$nn_in$idx[, 1, drop = FALSE])
   expect_gt(narrow$nnp, 0.95)
@@ -1071,7 +1077,14 @@ test_that("search width is independent of smaller scoring cutoffs", {
     mutual_neighbor_correlation
   )) {
     set.seed(451)
-    res <- fun(x, x, k = 1, min_search_k = 1, ret_extra = TRUE)
+    res <- fun(
+      x,
+      x,
+      k = 1,
+      nn_method_in = "nnd",
+      min_search_k = 1,
+      ret_extra = TRUE
+    )
     set.seed(451)
     ref <- rnndescent::nnd_knn(x, k = 2, metric = "sqeuclidean")
     expected <- ifelse(

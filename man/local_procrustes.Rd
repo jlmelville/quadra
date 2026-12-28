@@ -43,8 +43,8 @@ are used in each row. Supplying it skips neighbor search.}
 \item{min_search_k}{Minimum number of neighbors to request for an
 approximate search, before adding one for self. The search uses the
 larger of this value and \code{max(k)}, up to the number of other rows.
-Set to \code{1} to let \code{k} alone determine the width. Brute force, supplied
-graphs and searches initialized with a graph ignore this setting.}
+Set to \code{1} to let \code{k} alone determine the width. Exact searches,
+supplied graphs and searches initialized with a graph ignore this setting.}
 }
 \value{
 The mean residual over defined reference patches, or \code{NA_real_}

@@ -1,12 +1,26 @@
 # quadra 0.5.0.9000
 
-## Breaking change
+## Breaking changes
+
+* `nn_preservation()`, `local_radius_correlation()` and
+  `mutual_neighbor_correlation()` now default to `nn_method_in = "auto"` and
+  `nn_method_out = "auto"`. If rnndescent exports `kdtree_knn()`, Quadra uses
+  its exact search for dense 2D and 3D data with Euclidean or squared
+  Euclidean distances. It chooses separately for the input and the map.
+
+  The tree uses double precision, breaks ties by observation index and
+  draws no random numbers. Scores and subsequent random draws can change.
+  To keep the previous searches, set `nn_method_in = "nnd"` and
+  `nn_method_out = "brute"`. These are also the fallbacks when the tree is
+  unavailable or inapplicable. With `"auto"`, passing extra search arguments
+  in `nn_args_in` or `nn_args_out` keeps the previous method on that side.
+  Supplied graphs bypass search as before.
 
 * `random_pair_distance_correlation()`, `random_pair_distance_emd()`,
   `random_pair_distance_stress()` and `local_radius_correlation()` now use
   Euclidean distances by default for coordinates in both spaces. This can
   change Pearson correlation, EMD, stress and the ranking of mean neighbor
-  distances. To reproduce the previous defaults, set
+  distances. To use the previous distance units, set
   `metric_in = "sqeuclidean"` and `metric_out = "sqeuclidean"`.
 
   `local_radius_correlation()` still uses the distances stored in a supplied
